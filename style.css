@@ -1094,3 +1094,12 @@ header p {
   font-size: 1rem;
   color: var(--text-muted);
 }
+
+.voice-group { flex-wrap: nowrap; }
+.voice-group .btn { min-width: 0; }
+
+@media (max-width: 480px) {
+  .voice-group { gap: 0.35rem; }
+  .voice-group .btn { padding: 0.6rem 0.4rem; font-size: 0.85rem; }
+  .voice-group .btn-icon { min-width: 40px; }
+}
