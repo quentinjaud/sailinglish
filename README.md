@@ -17,10 +17,12 @@ Sailinglish est une app web d'apprentissage du vocabulaire nautique anglais, pen
 - **Flashcards** : retourne la carte, auto-révision des termes non maîtrisés
 - **Match** : associe les paires français-anglais par groupes de 6
 - **Écriture** : tape la traduction anglaise de mémoire (fuzzy matching, tolérance typos)
+- **Oral** : dis le terme en anglais, vérifié par reconnaissance vocale (Chrome/Safari ; auto-évaluation ailleurs)
 - **Phrases** : traduis des consignes de mono complètes (31 phrases, matching par mots-clés + fuzzy mot-à-mot)
 - **Révision du jour** : session automatique avec les termes à revoir (SRS)
 
 ### Apprentissage
+- **Prononciation** : écoute de chaque terme (voix UK ou US, lecture auto optionnelle, 2e clic = lecture lente)
 - **Spaced Repetition (SM-2)** : intervalles croissants pour les termes maîtrisés, révision rapprochée pour les erreurs
 - **Confusers** : les distracteurs du quiz sont choisis parmi les termes proches (Bow/Stern, Luff/Leech/Foot, Tacking/Jibing...) pour un apprentissage plus exigeant
 - **Hints** : indices contextuels optionnels sur ~60% des termes

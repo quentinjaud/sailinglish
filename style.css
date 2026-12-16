@@ -1017,3 +1017,80 @@ header p {
   .stat-label { font-size: 0.65rem; }
   .heatmap-cell { width: 10px; height: 10px; }
 }
+
+/* --- Audio / prononciation --- */
+.btn-icon { flex: 0 0 auto; min-width: 52px; }
+
+.audio-hint {
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.option-btn.disabled { cursor: pointer; }
+
+.speak-btn {
+  margin-top: 0.8rem;
+  background: none;
+  border: 1px solid #d5cfc3;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font-size: 1.2rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.speak-btn:hover { background: var(--bg-hover); }
+
+.speak-btn-wide {
+  padding: 0.8rem;
+  background: var(--bg-card);
+  color: var(--text);
+  border: 1px solid #d5cfc3;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background 0.2s;
+  flex: 1;
+}
+.speak-btn-wide:hover { background: var(--bg-hover); }
+
+.oral-actions { display: flex; gap: 0.5rem; }
+
+.oral-answer {
+  margin-top: 0.8rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.mic-btn {
+  padding: 1.1rem;
+  background: var(--sunflower);
+  color: var(--bg);
+  border: none;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.mic-btn:hover { background: var(--sunflower-dark); }
+.mic-btn.listening {
+  background: var(--red);
+  animation: micPulse 1.2s ease-out infinite;
+}
+@keyframes micPulse {
+  0% { box-shadow: 0 0 0 0 rgba(188,71,73,0.5); }
+  70% { box-shadow: 0 0 0 14px rgba(188,71,73,0); }
+  100% { box-shadow: 0 0 0 0 rgba(188,71,73,0); }
+}
+
+.oral-heard {
+  text-align: center;
+  font-size: 1rem;
+  color: var(--text-muted);
+}

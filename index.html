@@ -43,7 +43,17 @@
         <button class="btn" data-mode="quiz" onclick="selectMode('quiz')">Quiz</button>
         <button class="btn" data-mode="match" onclick="selectMode('match')">Match</button>
         <button class="btn" data-mode="write" onclick="selectMode('write')">Écriture</button>
+        <button class="btn" data-mode="oral" onclick="selectMode('oral')">Oral</button>
         <button class="btn" data-mode="phrases" onclick="selectMode('phrases')">Phrases</button>
+      </div>
+    </div>
+    <div class="menu-section hidden" id="voiceSection">
+      <h2>Voix anglaise</h2>
+      <div class="btn-group">
+        <button class="btn" data-accent="en-GB" onclick="setAccent('en-GB')">Britannique</button>
+        <button class="btn" data-accent="en-US" onclick="setAccent('en-US')">Américaine</button>
+        <button class="btn" id="autoSpeakBtn" onclick="toggleAutoSpeak()">Lecture auto</button>
+        <button class="btn btn-icon" onclick="speak('Ready about! Helm is a-lee!', { manual: true })" title="Tester la voix">&#128266;</button>
       </div>
     </div>
     <div class="menu-section">
@@ -165,6 +175,7 @@
         <div class="question-hint hidden" id="questionHint"></div>
       </div>
       <div class="options" id="optionsGrid"></div>
+      <p class="audio-hint hidden" id="quizAudioHint">Touche une réponse pour l'écouter (2 fois = plus lent)</p>
       <button class="next-btn hidden" id="nextBtn" onclick="nextQuestion()">Question suivante</button>
     </div>
 
@@ -179,6 +190,7 @@
           <div class="card-face card-back">
             <div class="label">English</div>
             <div class="term" id="cardBack"></div>
+            <button class="speak-btn" onclick="event.stopPropagation(); speakCurrentCard()" title="Écouter">&#128266;</button>
             <div class="hint hidden" id="cardHint"></div>
           </div>
         </div>
@@ -212,8 +224,33 @@
         <button class="write-submit-btn" id="writeSubmitBtn" onclick="submitWriteAnswer()">OK</button>
       </div>
       <div class="write-feedback hidden" id="writeFeedback"></div>
+      <button class="speak-btn-wide hidden" id="writeSpeakBtn" onclick="speakWriteAnswer()">&#128266; Écouter la réponse</button>
       <button class="next-btn hidden" id="writeNextBtn" onclick="nextWriteQuestion()">Suivante</button>
       <p class="progress-text" id="writeProgress"></p>
+    </div>
+
+    <!-- Oral mode -->
+    <div id="oralArea" class="write-area hidden">
+      <div class="question-card" id="oralQuestionCard">
+        <div class="question-label" id="oralLabel">Dis en anglais :</div>
+        <div class="question-text" id="oralQuestionText"></div>
+        <div class="question-hint hidden" id="oralQuestionHint"></div>
+        <div class="oral-answer hidden" id="oralAnswer"></div>
+      </div>
+      <p class="audio-hint hidden" id="oralUnsupported">Reconnaissance vocale indisponible sur ce navigateur (utiliser Chrome ou Safari). Mode auto-évaluation : dis le terme à voix haute, puis écoute la réponse.</p>
+      <button class="mic-btn" id="micBtn" onclick="toggleListening()">&#127908; <span id="micLabel">Parler</span></button>
+      <div class="oral-heard hidden" id="oralHeard"></div>
+      <div class="write-feedback hidden" id="oralFeedback"></div>
+      <div class="oral-actions" id="oralActions">
+        <button class="speak-btn-wide" id="oralListenBtn" onclick="oralListen()">&#128266; Écouter la réponse</button>
+        <button class="speak-btn-wide" id="oralSkipBtn" onclick="oralGiveUp()">Je ne sais pas</button>
+      </div>
+      <div class="flashcard-btns hidden" id="oralSelfEval">
+        <button class="btn-knew" onclick="oralSelfEval(true)">Je l'avais bien dit</button>
+        <button class="btn-review" onclick="oralSelfEval(false)">À retravailler</button>
+      </div>
+      <button class="next-btn hidden" id="oralNextBtn" onclick="nextOralQuestion()">Suivante</button>
+      <p class="progress-text" id="oralProgress"></p>
     </div>
   </div>
 

@@ -24,7 +24,10 @@
 
 ## 5. Amélioration des modes de jeu
 - [x] **Mode écriture** : taper la réponse au clavier (pas de QCM)
-- [ ] **Mode audio** : écouter la prononciation anglaise (Web Speech API)
+- [x] **Mode audio** : écouter la prononciation anglaise (synthèse vocale, accent UK/US, 2e clic = lent) dans tous les modes
+- [x] **Mode oral** : dire le terme anglais, vérifié par reconnaissance vocale (Chrome/Safari), 3 essais puis « écoute et répète »
+- [ ] **Oral sur les phrases** : prononcer les consignes complètes
+- [ ] **Évaluation de prononciation fine** : Whisper/LLM côté serveur (piste VPS)
 - [ ] **Difficulté adaptative** : ajuster le nombre de distracteurs selon le niveau
 - [ ] **Timer** : mode chronométré pour augmenter le challenge
 
