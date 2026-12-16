@@ -1,6 +1,21 @@
 # Sailinglish — Notes techniques
 
-## Architecture actuelle
+## Mise à jour déc. 2026 (2) : nettoyage et coach IA
+- Front déplacé dans `public/`, `app.js` (2 200 lignes) découpé en `js/utils.js`, `data.js`, `storage.js`, `speech.js`, `coach.js`, `dashboard.js`, `app.js` (scripts classiques, ordre de chargement dans `index.html`).
+- Corrections : radar faux quand le mode Phrases était sélectionné, révision du jour qui écrasait le mode/la catégorie du menu, dates (streak, heatmap) en UTC au lieu de l'heure locale, normalisation des apostrophes typographiques inopérante, code mort dans la heatmap, couleurs/police des graphiques hors thème, graphiques flous sur écrans haute densité.
+- Révision du jour : termes vus arrivés à échéance + 10 nouveaux termes max (avant : les 187 termes jamais vus comptaient comme « à revoir »).
+- Relecture du lexique (source : lexique Glénans Irish Sailing Club, anglais britannique) : erreurs corrigées (nœud de laguis, safran, bordé/œuvres mortes, état de mer, doublons « Head », « Homme à la mer », chavirer/dessaler), termes ajoutés (aide à la flottabilité, sangles de rappel, barres de flèche, nœud d'écoute, pousse/tire la barre), distracteurs du quiz pris dans la même catégorie. Les fiches renommées repartent à zéro dans la progression (clé = libellé français).
+- Coach IA : voir `lib/ai.js` et `public/js/coach.js`. L'enregistrement est converti en WAV 16 kHz mono côté navigateur (format accepté par OpenRouter, pas de ffmpeg côté serveur). Historique des notes dans `progress.pronunciation` (synchronisé).
+
+## Mise à jour déc. 2026 : passage en PWA statique
+Railway abandonné. L'appli est désormais un site statique hébergé sur GitHub Pages :
+- progression dans `localStorage` (clé `sailinglish_progress_<pseudo>`), export/import JSON dans le tableau de bord ;
+- `sw.js` : cache réseau d'abord pour les fichiers de l'appli, cache d'abord pour les polices Google ;
+- `manifest.webmanifest` + `icons/` : installation sur l'écran d'accueil ;
+- `server.js` réduit à un serveur statique de dev ; les routes `/api/*` décrites plus bas n'existent plus.
+Les sections suivantes décrivent l'ancienne architecture serveur, conservées pour l'historique.
+
+## Architecture (historique, avant PWA)
 
 ### Vanilla JS monofichier
 Tout le code client est dans `app.js` (~1200 lignes). Pas de framework, pas de build step, pas de bundler. Le fichier est chargé directement par le navigateur.
@@ -44,7 +59,7 @@ Le client envoie `progressCache` complet au serveur via `POST /api/progress/:use
 ## Points d'attention
 
 ### Le fichier `app.js` contient les données
-Les 187 termes sont hardcodés dans `app.js` sous forme de tableau `DATA`. C'est simple mais ça signifie que :
+Les termes sont dans `public/js/data.js` sous forme de tableau `DATA`. C'est simple mais ça signifie que :
 - Modifier le vocabulaire = modifier le code
 - Pas d'import/export possible sans extraire les données
 - Si on veut du contenu dynamique (API, fichier externe), il faut refactorer

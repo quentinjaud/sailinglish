@@ -1,0 +1,12 @@
+services:
+  sailinglish:
+    build: .
+    container_name: sailinglish
+    restart: unless-stopped
+    environment:
+      - SYNC_TOKEN=${SYNC_TOKEN:?définir SYNC_TOKEN dans .env}
+    volumes:
+      - ./data:/data
+    # Exposé uniquement en local : le reverse proxy HTTPS du VPS fait le relais
+    ports:
+      - "127.0.0.1:3000:3000"

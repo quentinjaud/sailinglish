@@ -24,17 +24,26 @@
 
 ## 5. Amélioration des modes de jeu
 - [x] **Mode écriture** : taper la réponse au clavier (pas de QCM)
-- [ ] **Mode audio** : écouter la prononciation anglaise (Web Speech API)
+- [x] **Mode audio** : écouter la prononciation anglaise (synthèse vocale, accent UK/US, 2e clic = lent) dans tous les modes
+- [x] **Mode oral** : dire le terme anglais, vérifié par reconnaissance vocale (Chrome/Safari), 3 essais puis « écoute et répète »
+- [ ] **Oral sur les phrases** : prononcer les consignes complètes
+- [x] **Coach IA de prononciation** : analyse audio et fiches de prononciation (OpenRouter)
+- [ ] **Coach IA en mode Oral sur les phrases** : enchaîner les consignes complètes à l'oral
+- [ ] **Suivi des sons difficiles** : agréger les erreurs relevées par l'IA (ex. « th », « h ») dans le tableau de bord
 - [ ] **Difficulté adaptative** : ajuster le nombre de distracteurs selon le niveau
 - [ ] **Timer** : mode chronométré pour augmenter le challenge
 
 ## 6. UX / UI
 - [x] **Animations de feedback** : confettis sur bonne réponse, shake sur erreur
 - [ ] **Mode sombre / clair** : toggle de thème
-- [ ] **PWA** : installation sur mobile, fonctionnement offline
+- [x] **PWA** : installation sur mobile, fonctionnement offline, progression locale + export/import
+- [x] **Synchro entre appareils** : serveur perso (VPS), jeton, fusion, sauvegarde quotidienne 30 j
+- [ ] **Déploiement sur le VPS** : à faire par Michelle (voir DEPLOIEMENT.md)
 - [x] **Raccourcis clavier** : 1-4 pour les réponses quiz, espace pour retourner la carte
 
 ## 7. Contenu
 - [ ] **Import/export de vocabulaire** : permettre d'ajouter ses propres termes
 - [x] **Phrases en contexte** : 31 consignes de mono à traduire, matching intelligent (mots-clés + fuzzy mot-à-mot)
+- [x] **Balisage & feux, météo marine BBC** : 83 termes + 8 phrases de bulletin
+- [ ] **Écoute de vrais bulletins** : extraits audio du shipping forecast pour l'entraînement à la compréhension
 - [ ] **Images illustratives** : schéma du bateau avec les termes annotés

@@ -1,0 +1,400 @@
+// Sailin'glish - audio : synthèse vocale et mode Oral
+// ===================== AUDIO : SYNTHÈSE VOCALE =====================
+const VOICE_PREFS_KEY = 'sailinglish_voice';
+const ttsSupported = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+let voicePrefs = { accent: 'en-GB', auto: true };
+try { Object.assign(voicePrefs, JSON.parse(localStorage.getItem(VOICE_PREFS_KEY) || '{}')); } catch { /* prefs invalides */ }
+let ttsVoices = [];
+let lastManualSpeak = { text: null, time: 0 };
+
+function loadVoices() { ttsVoices = speechSynthesis.getVoices(); }
+if (ttsSupported) {
+  loadVoices();
+  speechSynthesis.addEventListener('voiceschanged', loadVoices);
+}
+
+function normLang(l) { return (l || '').replace('_', '-').toLowerCase(); }
+
+function pickVoice(lang) {
+  const en = ttsVoices.filter(v => normLang(v.lang).startsWith('en'));
+  const exact = en.filter(v => normLang(v.lang) === lang.toLowerCase());
+  const pool = exact.length ? exact : en;
+  // Privilégie les voix de meilleure qualité quand elles existent
+  return pool.find(v => /natural|neural|premium|enhanced|siri/i.test(v.name))
+    || pool.find(v => /google/i.test(v.name))
+    || pool[0] || null;
+}
+
+// "Helm / Tiller" -> "Helm. Tiller." pour marquer une pause entre les alternatives
+function toSpeechText(en) {
+  return withoutParens(en).split(' / ').map(s => s.trim()).join('. ');
+}
+
+// manual: clic volontaire ; un 2e clic sur le même texte en moins de 4 s lit plus lentement
+function speak(text, opts = {}) {
+  if (!ttsSupported || !text) return;
+  let slow = !!opts.slow;
+  if (opts.manual) {
+    const now = Date.now();
+    if (lastManualSpeak.text === text && now - lastManualSpeak.time < 4000) slow = true;
+    lastManualSpeak = { text: slow ? null : text, time: now };
+  }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(toSpeechText(text));
+  u.lang = voicePrefs.accent;
+  const voice = pickVoice(voicePrefs.accent);
+  if (voice) u.voice = voice;
+  u.rate = slow ? 0.6 : 0.95;
+  // Petit délai : certains navigateurs ignorent un speak() juste après cancel()
+  setTimeout(() => speechSynthesis.speak(u), 50);
+}
+
+function autoSpeak(text) {
+  if (voicePrefs.auto) speak(text);
+}
+
+function stopAudio() {
+  if (ttsSupported) speechSynthesis.cancel();
+  stopRecognition();
+}
+
+function saveVoicePrefs() {
+  localStorage.setItem(VOICE_PREFS_KEY, JSON.stringify(voicePrefs));
+  renderVoicePrefs();
+}
+
+function setAccent(accent) {
+  voicePrefs.accent = accent;
+  saveVoicePrefs();
+  speak('Starboard tack');
+}
+
+function toggleAutoSpeak() {
+  voicePrefs.auto = !voicePrefs.auto;
+  saveVoicePrefs();
+}
+
+function renderVoicePrefs() {
+  $('voiceSection').classList.toggle('hidden', !ttsSupported);
+  document.querySelectorAll('[data-accent]').forEach(b => b.classList.toggle('active', b.dataset.accent === voicePrefs.accent));
+  const autoBtn = $('autoSpeakBtn');
+  autoBtn.classList.toggle('active', voicePrefs.auto);
+  autoBtn.title = voicePrefs.auto ? 'Lecture automatique activée' : 'Lecture automatique désactivée';
+}
+
+
+// ===================== ORAL MODE (reconnaissance vocale) =====================
+const ORAL_MAX_TRIES = 3;
+// Homophones fréquents que la reconnaissance renvoie à la place du terme nautique
+const HOMOPHONES = {
+  bow: ['bough'],
+  sheet: ['sheets'],
+  cleat: ['cleet'],
+  luff: ['love', 'laugh'],
+  leech: ['leach'],
+  sail: ['sale'],
+  mast: ['massed'],
+  hull: ['hole', 'hall'],
+  bilge: ['bulge'],
+  boom: ['bloom'],
+  reef: ['wreath'],
+  tack: ['tuck', 'tag'],
+  knot: ['not'],
+  buoy: ['boy', 'booey'],
+  helm: ['helm\'s'],
+};
+
+let recognition = null;
+let isListening = false;
+let oralTries = 0;
+let oralScored = false;      // le résultat compté pour la session est fixé
+let oralRepeatMode = false;  // modèle entendu : on répète pour la prononciation
+let oralSucceeded = false;
+
+// Clé phonétique simplifiée : rapproche des graphies qui sonnent pareil en anglais
+function phoneticKey(str) {
+  return normalizeAnswer(str)
+    .replace(/[^a-z ]/g, '')
+    .replace(/ough/g, 'o')
+    .replace(/gh/g, '')
+    .replace(/ph/g, 'f')
+    .replace(/ck/g, 'k')
+    .replace(/c(?=[eiy])/g, 's')
+    .replace(/[cq]/g, 'k')
+    .replace(/x/g, 'ks')
+    .replace(/z/g, 's')
+    .replace(/v/g, 'f')
+    .replace(/w(?=[^aeiouy]|\b)/g, '')
+    .replace(/e\b/g, '')
+    .replace(/[aeiouy]+/g, 'a')
+    .replace(/(.)\1+/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function compact(str) {
+  return normalizeAnswer(str).replace(/[^a-z0-9]/g, '');
+}
+
+// Évalue une transcription. Retourne { status: 'correct' | 'almost' | 'wrong', accepted }
+function checkSpokenAnswer(transcript, item) {
+  const alternatives = answerVariants(item.en);
+  const heard = compact(transcript);
+
+  for (const alt of alternatives) {
+    if (heard === compact(alt)) return { status: 'correct', accepted: alt };
+    const homos = HOMOPHONES[normalizeAnswer(alt)] || [];
+    if (homos.some(h => compact(h) === heard)) return { status: 'correct', accepted: alt };
+  }
+
+  const written = checkWriteAnswer(transcript, item.en, item);
+  if (written.status !== 'wrong') return written;
+
+  // Proximité phonétique : accepté, mais signalé comme à comparer avec le modèle
+  const heardKey = phoneticKey(transcript);
+  for (const alt of alternatives) {
+    const altKey = phoneticKey(alt);
+    if (!altKey) continue;
+    if (heardKey === altKey) return { status: 'almost', accepted: alt };
+    if (altKey.length >= 6 && levenshtein(heardKey, altKey) <= 1) return { status: 'almost', accepted: alt };
+  }
+  return { status: 'wrong' };
+}
+
+function showOralQuestion() {
+  if (currentIndex >= currentData.length) { endGame(); return; }
+  stopRecognition();
+
+  const item = currentData[currentIndex];
+  oralTries = 0;
+  oralScored = false;
+  oralRepeatMode = false;
+  oralSucceeded = false;
+
+  $('oralLabel').textContent = 'Dis en anglais :';
+  $('oralQuestionText').textContent = item.fr;
+  const hintEl = $('oralQuestionHint');
+  hintEl.textContent = item.hint || '';
+  hintEl.classList.toggle('hidden', !item.hint);
+  $('oralAnswer').classList.add('hidden');
+  resetCoachPanel(oralCoach, false);
+
+  const supported = !!SpeechRecognitionAPI;
+  $('oralUnsupported').classList.toggle('hidden', supported);
+  $('micBtn').classList.toggle('hidden', !supported);
+  $('micBtn').disabled = false;
+  setMicState(false);
+
+  $('oralHeard').classList.add('hidden');
+  const feedback = $('oralFeedback');
+  feedback.className = 'write-feedback hidden';
+  $('oralActions').classList.remove('hidden');
+  $('oralListenBtn').classList.toggle('hidden', !ttsSupported && supported);
+  $('oralSkipBtn').classList.toggle('hidden', !supported);
+  $('oralSelfEval').classList.add('hidden');
+  $('oralNextBtn').classList.add('hidden');
+  $('oralProgress').textContent = `${currentIndex + 1} / ${currentData.length}`;
+}
+
+function revealOralAnswer() {
+  const item = currentData[currentIndex];
+  const ans = $('oralAnswer');
+  if (!ans.classList.contains('hidden')) return;
+  ans.textContent = item.en;
+  show(ans);
+  resetCoachPanel(oralCoach); // le coach IA devient utile une fois la réponse connue
+}
+
+function scoreOral(correct) {
+  if (oralScored) return;
+  oralScored = true;
+  const item = currentData[currentIndex];
+  if (correct) goodCount++; else badCount++;
+  recordAnswer(item.fr, correct);
+  updateScoreBar();
+  $('totalScore').textContent = (currentIndex + 1) + ' / ' + currentData.length;
+  $('oralNextBtn').classList.remove('hidden');
+}
+
+// Bouton "Écouter la réponse" : avant d'avoir réussi, ça compte comme un oubli
+function oralListen() {
+  const item = currentData[currentIndex];
+  if (!SpeechRecognitionAPI) {
+    // Auto-évaluation : révéler, lire, puis demander
+    revealOralAnswer();
+    speak(item.en, { manual: true });
+    if (!oralScored) {
+      $('oralSelfEval').classList.remove('hidden');
+      $('oralSkipBtn').classList.add('hidden');
+    }
+    return;
+  }
+  if (!oralScored) enterRepeatMode();
+  speak(item.en, { manual: true });
+}
+
+function oralGiveUp() {
+  if (!oralScored) enterRepeatMode();
+  autoSpeak(currentData[currentIndex].en);
+}
+
+function enterRepeatMode() {
+  scoreOral(false);
+  oralRepeatMode = true;
+  revealOralAnswer();
+  $('oralLabel').textContent = 'Écoute puis répète :';
+  $('oralSkipBtn').classList.add('hidden');
+  const feedback = $('oralFeedback');
+  feedback.className = 'write-feedback almost';
+  feedback.textContent = 'Répète après le modèle pour travailler la prononciation.';
+}
+
+function oralSelfEval(knew) {
+  scoreOral(knew);
+  $('oralSelfEval').classList.add('hidden');
+}
+
+function setMicState(listening) {
+  isListening = listening;
+  const btn = $('micBtn');
+  btn.classList.toggle('listening', listening);
+  $('micLabel').textContent = listening ? 'J\'écoute… (re-cliquer pour arrêter)' : (oralTries > 0 || oralRepeatMode ? 'Réessayer' : 'Parler');
+}
+
+function stopRecognition() {
+  if (recognition) {
+    try { recognition.abort(); } catch { /* déjà arrêtée */ }
+    recognition = null;
+  }
+  if (isListening) setMicState(false);
+}
+
+function toggleListening() {
+  if (!SpeechRecognitionAPI) return;
+  if (isListening) { stopRecognition(); return; }
+  if (oralSucceeded && !oralRepeatMode) return;
+  if (ttsSupported) speechSynthesis.cancel();
+
+  const rec = new SpeechRecognitionAPI();
+  recognition = rec;
+  rec.lang = voicePrefs.accent;
+  rec.interimResults = true;
+  rec.maxAlternatives = 5;
+  rec.continuous = false;
+
+  const heardEl = $('oralHeard');
+  let gotFinal = false;
+
+  rec.onresult = (event) => {
+    const result = event.results[event.results.length - 1];
+    heardEl.classList.remove('hidden');
+    heardEl.textContent = `Entendu : « ${result[0].transcript} »`;
+    if (result.isFinal) {
+      gotFinal = true;
+      const transcripts = Array.from(result).map(r => r.transcript);
+      handleOralResult(transcripts);
+    }
+  };
+
+  rec.onerror = (event) => {
+    const messages = {
+      'not-allowed': 'Micro refusé : autoriser l\'accès au micro dans le navigateur.',
+      'service-not-allowed': 'Reconnaissance vocale bloquée par le navigateur.',
+      'no-speech': 'Rien entendu, réessaie en parlant plus près du micro.',
+      'audio-capture': 'Aucun micro détecté.',
+      'network': 'Reconnaissance vocale indisponible (connexion requise).',
+    };
+    if (event.error === 'aborted') return;
+    const feedback = $('oralFeedback');
+    feedback.className = 'write-feedback wrong';
+    feedback.textContent = messages[event.error] || `Erreur de reconnaissance (${event.error}).`;
+  };
+
+  rec.onend = () => {
+    if (recognition === rec) recognition = null;
+    setMicState(false);
+    if (!gotFinal) heardEl.classList.toggle('hidden', !heardEl.textContent);
+  };
+
+  heardEl.textContent = '';
+  heardEl.classList.add('hidden');
+  try {
+    rec.start();
+    setMicState(true);
+  } catch {
+    setMicState(false);
+  }
+}
+
+function handleOralResult(transcripts) {
+  const item = currentData[currentIndex];
+  const rank = { correct: 2, almost: 1, wrong: 0 };
+  let best = { status: 'wrong' };
+  let bestTranscript = transcripts[0];
+  for (const t of transcripts) {
+    const r = checkSpokenAnswer(t, item);
+    if (rank[r.status] > rank[best.status]) { best = r; bestTranscript = t; }
+  }
+
+  const heardEl = $('oralHeard');
+  heardEl.classList.remove('hidden');
+  heardEl.textContent = `Entendu : « ${bestTranscript} »`;
+  const feedback = $('oralFeedback');
+  const card = $('oralQuestionCard');
+
+  if (best.status !== 'wrong') {
+    oralSucceeded = true;
+    if (oralRepeatMode) {
+      feedback.className = 'write-feedback correct';
+      feedback.textContent = 'Bien répété !';
+    } else {
+      scoreOral(true);
+      revealOralAnswer();
+      feedback.className = `write-feedback ${best.status}`;
+      feedback.textContent = best.status === 'correct'
+        ? (oralTries === 0 ? 'Parfait, compris du premier coup !' : 'Compris !')
+        : `Compris, mais de justesse : compare avec le modèle (« ${best.accepted} »).`;
+      $('oralSkipBtn').classList.add('hidden');
+      spawnConfetti(card);
+      autoSpeak(item.en);
+    }
+    return;
+  }
+
+  oralTries++;
+  card.classList.add('shake');
+  setTimeout(() => card.classList.remove('shake'), 400);
+
+  if (oralRepeatMode) {
+    feedback.className = 'write-feedback wrong';
+    feedback.textContent = 'Pas encore reconnu. Réécoute (2 clics = plus lent) et réessaie.';
+  } else if (oralTries >= ORAL_MAX_TRIES) {
+    enterRepeatMode();
+    const fb = $('oralFeedback');
+    fb.className = 'write-feedback wrong';
+    fb.textContent = `Pas reconnu après ${ORAL_MAX_TRIES} essais. Écoute le modèle et répète.`;
+    autoSpeak(item.en);
+  } else {
+    feedback.className = 'write-feedback wrong';
+    feedback.textContent = `Pas reconnu (essai ${oralTries}/${ORAL_MAX_TRIES}). Réessaie.`;
+  }
+  setMicState(false);
+}
+
+function nextOralQuestion() {
+  if (!oralScored) return;
+  currentIndex++;
+  updateScoreBar();
+  showOralQuestion();
+}
+
+function handleOralKeys(e) {
+  if (e.key === 'Enter' && oralScored) {
+    e.preventDefault();
+    nextOralQuestion();
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    if (SpeechRecognitionAPI) toggleListening();
+  }
+}

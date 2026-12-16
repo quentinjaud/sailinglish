@@ -3,10 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sailin'glish — Apprends la voile en anglais</title>
+<title>Sailin'glish - Apprends la voile en anglais</title>
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
-<link rel="apple-touch-icon" sizes="192x192" href="android-icon-192x192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#faf8f3">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sailin'glish">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -23,7 +29,7 @@
 <div class="container">
   <!-- LOGIN -->
   <div id="loginScreen" class="login-screen">
-    <p>Entre ton pseudo pour sauvegarder ta progression</p>
+    <p>Entre ton pseudo pour sauvegarder ta progression (sur cet appareil)</p>
     <input class="login-input" id="loginInput" type="text" placeholder="Ton pseudo" maxlength="20" autofocus>
     <button class="btn-start" id="loginBtn" onclick="login()">C'est parti</button>
     <p class="existing-label hidden" id="existingLabel">ou reprends ta session :</p>
@@ -43,7 +49,17 @@
         <button class="btn" data-mode="quiz" onclick="selectMode('quiz')">Quiz</button>
         <button class="btn" data-mode="match" onclick="selectMode('match')">Match</button>
         <button class="btn" data-mode="write" onclick="selectMode('write')">Écriture</button>
+        <button class="btn" data-mode="oral" onclick="selectMode('oral')">Oral</button>
         <button class="btn" data-mode="phrases" onclick="selectMode('phrases')">Phrases</button>
+      </div>
+    </div>
+    <div class="menu-section hidden" id="voiceSection">
+      <h2>Voix anglaise</h2>
+      <div class="btn-group voice-group">
+        <button class="btn" data-accent="en-GB" onclick="setAccent('en-GB')">Britannique</button>
+        <button class="btn" data-accent="en-US" onclick="setAccent('en-US')">Américaine</button>
+        <button class="btn" id="autoSpeakBtn" onclick="toggleAutoSpeak()">Lecture auto</button>
+        <button class="btn btn-icon" onclick="speak('Ready about! Helm is a-lee!', { manual: true })" title="Tester la voix">&#128266;</button>
       </div>
     </div>
     <div class="menu-section">
@@ -137,6 +153,27 @@
       <div class="session-list" id="sessionList"></div>
     </div>
 
+    <div class="dash-section">
+      <h3>Sauvegarde</h3>
+      <p class="backup-info">La progression est enregistrée sur cet appareil. Exporter un fichier de sauvegarde de temps en temps permet de la retrouver (changement de téléphone, cache vidé).</p>
+      <div class="backup-btns">
+        <button class="speak-btn-wide" onclick="exportProgress()">Exporter</button>
+        <button class="speak-btn-wide" onclick="document.getElementById('importFile').click()">Importer</button>
+        <input type="file" id="importFile" accept="application/json,.json" class="hidden" onchange="importProgress(event)">
+      </div>
+      <p class="backup-msg hidden" id="backupMsg"></p>
+    </div>
+
+    <div class="dash-section hidden" id="syncSection">
+      <h3>Synchro serveur</h3>
+      <p class="backup-info">La progression est aussi sauvegardée sur le serveur (copie quotidienne gardée 30 jours) et partagée entre appareils.</p>
+      <div class="write-input-row">
+        <input type="password" id="syncToken" class="write-input" placeholder="Jeton du serveur" autocomplete="off">
+        <button class="write-submit-btn" onclick="saveSyncToken()">OK</button>
+      </div>
+      <p class="backup-msg" id="syncStatus"></p>
+    </div>
+
     <div class="dash-section notes-section">
       <h3>Notes perso</h3>
       <div class="notes-wrapper">
@@ -165,6 +202,7 @@
         <div class="question-hint hidden" id="questionHint"></div>
       </div>
       <div class="options" id="optionsGrid"></div>
+      <p class="audio-hint hidden" id="quizAudioHint">Touche une réponse pour l'écouter (2 fois = plus lent)</p>
       <button class="next-btn hidden" id="nextBtn" onclick="nextQuestion()">Question suivante</button>
     </div>
 
@@ -179,6 +217,7 @@
           <div class="card-face card-back">
             <div class="label">English</div>
             <div class="term" id="cardBack"></div>
+            <button class="speak-btn" onclick="event.stopPropagation(); speakCurrentCard()" title="Écouter">&#128266;</button>
             <div class="hint hidden" id="cardHint"></div>
           </div>
         </div>
@@ -212,8 +251,33 @@
         <button class="write-submit-btn" id="writeSubmitBtn" onclick="submitWriteAnswer()">OK</button>
       </div>
       <div class="write-feedback hidden" id="writeFeedback"></div>
+      <button class="speak-btn-wide hidden" id="writeSpeakBtn" onclick="speakWriteAnswer()">&#128266; Écouter la réponse</button>
       <button class="next-btn hidden" id="writeNextBtn" onclick="nextWriteQuestion()">Suivante</button>
       <p class="progress-text" id="writeProgress"></p>
+    </div>
+
+    <!-- Oral mode -->
+    <div id="oralArea" class="write-area hidden">
+      <div class="question-card" id="oralQuestionCard">
+        <div class="question-label" id="oralLabel">Dis en anglais :</div>
+        <div class="question-text" id="oralQuestionText"></div>
+        <div class="question-hint hidden" id="oralQuestionHint"></div>
+        <div class="oral-answer hidden" id="oralAnswer"></div>
+      </div>
+      <p class="audio-hint hidden" id="oralUnsupported">Reconnaissance vocale indisponible sur ce navigateur (utiliser Chrome ou Safari). Mode auto-évaluation : dis le terme à voix haute, puis écoute la réponse.</p>
+      <button class="mic-btn" id="micBtn" onclick="toggleListening()">&#127908; <span id="micLabel">Parler</span></button>
+      <div class="oral-heard hidden" id="oralHeard"></div>
+      <div class="write-feedback hidden" id="oralFeedback"></div>
+      <div class="oral-actions" id="oralActions">
+        <button class="speak-btn-wide" id="oralListenBtn" onclick="oralListen()">&#128266; Écouter la réponse</button>
+        <button class="speak-btn-wide" id="oralSkipBtn" onclick="oralGiveUp()">Je ne sais pas</button>
+      </div>
+      <div class="flashcard-btns hidden" id="oralSelfEval">
+        <button class="btn-knew" onclick="oralSelfEval(true)">Je l'avais bien dit</button>
+        <button class="btn-review" onclick="oralSelfEval(false)">À retravailler</button>
+      </div>
+      <button class="next-btn hidden" id="oralNextBtn" onclick="nextOralQuestion()">Suivante</button>
+      <p class="progress-text" id="oralProgress"></p>
     </div>
   </div>
 
@@ -225,7 +289,14 @@
   </div>
 </div>
 
-<script src="app.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/data.js"></script>
+<script src="js/progress-merge.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/speech.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/app.js"></script>
 
 </body>
 </html>
