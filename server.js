@@ -6,11 +6,13 @@
 //   DATA_DIR    dossier des données (défaut ./data)
 //   SYNC_TOKEN  jeton exigé par toutes les routes /api (sauf /api/health) ; sans lui, API désactivée
 //   + variables du coach IA : voir lib/ai.js
+//   + variables du STT Oral : voir lib/stt.js
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const { mergeProgress } = require('./public/js/progress-merge');
 const ai = require('./lib/ai');
+const stt = require('./lib/stt');
 
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -36,14 +38,18 @@ function requireToken(req, res, next) {
 }
 
 // Limite simple en mémoire : évite qu'une boucle côté client fasse exploser la facture IA
-const aiCalls = [];
-function aiRateLimit(req, res, next) {
-  const now = Date.now();
-  while (aiCalls.length && now - aiCalls[0] > 60000) aiCalls.shift();
-  if (aiCalls.length >= AI_RATE_PER_MIN) return res.status(429).json({ error: 'rate-limited' });
-  aiCalls.push(now);
-  next();
+function makeRateLimit(limit) {
+  const calls = [];
+  return (req, res, next) => {
+    const now = Date.now();
+    while (calls.length && now - calls[0] > 60000) calls.shift();
+    if (calls.length >= limit) return res.status(429).json({ error: 'rate-limited' });
+    calls.push(now);
+    next();
+  };
 }
+const aiRateLimit = makeRateLimit(AI_RATE_PER_MIN);
+const sttRateLimit = makeRateLimit(30);
 
 function sendError(res, err) {
   const status = err.status || (String(err.message).startsWith('upstream-') ? 502 : 500);
@@ -53,7 +59,12 @@ function sendError(res, err) {
 
 // ---------- Santé ----------
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, sync: !!SYNC_TOKEN, ai: SYNC_TOKEN ? ai.status() : { assess: false, tips: false } });
+  res.json({
+    ok: true,
+    sync: !!SYNC_TOKEN,
+    ai: SYNC_TOKEN ? ai.status() : { assess: false, tips: false },
+    stt: !!(SYNC_TOKEN && stt.status().available),
+  });
 });
 
 // ---------- Progression ----------
@@ -124,6 +135,20 @@ app.post('/api/ai/tips', requireToken, aiRateLimit, async (req, res) => {
   if (!params) return res.status(400).json({ error: 'bad-request' });
   try {
     res.json(await ai.tips(params, tipsCache));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// ---------- Transcription vocale (repli du mode Oral quand le navigateur n'a pas de SpeechRecognition) ----------
+app.post('/api/stt', requireToken, sttRateLimit, async (req, res) => {
+  const body = req.body || {};
+  const audio = body.audio;
+  if (typeof audio !== 'string' || !audio || audio.length > MAX_AUDIO_BASE64) {
+    return res.status(400).json({ error: 'bad-request' });
+  }
+  try {
+    res.json(await stt.transcribe({ audioBase64: audio }));
   } catch (err) {
     sendError(res, err);
   }

@@ -141,6 +141,9 @@ let oralTries = 0;
 let oralScored = false;      // le résultat compté pour la session est fixé
 let oralRepeatMode = false;  // modèle entendu : on répète pour la prononciation
 let oralSucceeded = false;
+let oralMode = 'selfeval';   // 'browser' (SpeechRecognition) | 'record' (STT serveur) | 'selfeval'
+let oralRecorder = null;     // { recorder, cancelled, timer }
+const ORAL_RECORD_MAX_MS = 4000;
 
 // Clé phonétique simplifiée : rapproche des graphies qui sonnent pareil en anglais
 function phoneticKey(str) {
@@ -195,12 +198,14 @@ function checkSpokenAnswer(transcript, item) {
 function showOralQuestion() {
   if (currentIndex >= currentData.length) { endGame(); return; }
   stopRecognition();
+  if (oralRecorder) stopOralRecording(true);
 
   const item = currentData[currentIndex];
   oralTries = 0;
   oralScored = false;
   oralRepeatMode = false;
   oralSucceeded = false;
+  oralMode = SpeechRecognitionAPI ? 'browser' : 'selfeval';
 
   $('oralLabel').textContent = 'Dis en anglais :';
   $('oralQuestionText').textContent = item.fr;
@@ -210,21 +215,42 @@ function showOralQuestion() {
   $('oralAnswer').classList.add('hidden');
   resetCoachPanel(oralCoach, false);
 
-  const supported = !!SpeechRecognitionAPI;
-  $('oralUnsupported').classList.toggle('hidden', supported);
-  $('micBtn').classList.toggle('hidden', !supported);
-  $('micBtn').disabled = false;
   setMicState(false);
-
   $('oralHeard').classList.add('hidden');
   const feedback = $('oralFeedback');
   feedback.className = 'write-feedback hidden';
   $('oralActions').classList.remove('hidden');
-  $('oralListenBtn').classList.toggle('hidden', !ttsSupported && supported);
-  $('oralSkipBtn').classList.toggle('hidden', !supported);
+  $('oralListenBtn').classList.toggle('hidden', !ttsSupported && !!SpeechRecognitionAPI);
   $('oralSelfEval').classList.add('hidden');
   $('oralNextBtn').classList.add('hidden');
   $('oralProgress').textContent = `${currentIndex + 1} / ${currentData.length}`;
+  applyOralModeUi();
+
+  if (!SpeechRecognitionAPI) {
+    // Repli : transcription côté serveur (Mistral Voxtral) si le jeton de synchro est renseigné
+    checkServerStt().then(ok => {
+      if (ok && oralMode === 'selfeval') {
+        oralMode = 'record';
+        applyOralModeUi();
+      }
+    });
+  }
+}
+
+function applyOralModeUi() {
+  const canMic = oralMode !== 'selfeval';
+  $('oralUnsupported').classList.toggle('hidden', canMic);
+  $('micBtn').classList.toggle('hidden', !canMic);
+  $('micBtn').disabled = false;
+  $('oralSkipBtn').classList.toggle('hidden', !canMic);
+  $('oralSelfEval').classList.add('hidden');
+  if (oralMode !== 'record' || !oralRecorder) setMicState(false);
+}
+
+async function checkServerStt() {
+  if (!localStorage.getItem(SYNC_TOKEN_KEY)) return false;
+  const health = await getServerHealth();
+  return !!(health && health.stt);
 }
 
 function revealOralAnswer() {
@@ -250,7 +276,7 @@ function scoreOral(correct) {
 // Bouton "Écouter la réponse" : avant d'avoir réussi, ça compte comme un oubli
 function oralListen() {
   const item = currentData[currentIndex];
-  if (!SpeechRecognitionAPI) {
+  if (oralMode === 'selfeval') {
     // Auto-évaluation : révéler, lire, puis demander
     revealOralAnswer();
     speak(item.en, { manual: true });
@@ -300,7 +326,77 @@ function stopRecognition() {
   if (isListening) setMicState(false);
 }
 
+function stopOralRecording(cancel = false) {
+  if (!oralRecorder) return;
+  clearTimeout(oralRecorder.timer);
+  oralRecorder.cancelled = cancel;
+  if (oralRecorder.recorder.state !== 'inactive') oralRecorder.recorder.stop();
+}
+
+// Repli sans SpeechRecognition (Firefox) : on enregistre le mot et le serveur le transcrit
+async function startOralRecording() {
+  stopAudio();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch {
+    const feedback = $('oralFeedback');
+    feedback.className = 'write-feedback wrong';
+    feedback.textContent = "Micro refusé : autoriser l'accès au micro dans le navigateur.";
+    return;
+  }
+  const recorder = new MediaRecorder(stream);
+  const chunks = [];
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    const state = oralRecorder;
+    oralRecorder = null;
+    setMicState(false);
+    if (state && !state.cancelled && chunks.length) submitOralRecording(new Blob(chunks, { type: recorder.mimeType }));
+  };
+  oralRecorder = { recorder, cancelled: false, timer: setTimeout(() => stopOralRecording(), ORAL_RECORD_MAX_MS) };
+  recorder.start();
+  setMicState(true);
+  const feedback = $('oralFeedback');
+  feedback.className = 'write-feedback hidden';
+  feedback.textContent = '';
+}
+
+async function submitOralRecording(blob) {
+  const item = currentData[currentIndex];
+  if (!item) return;
+  const feedback = $('oralFeedback');
+  const heardEl = $('oralHeard');
+  feedback.className = 'write-feedback almost';
+  feedback.textContent = 'Transcription…';
+  try {
+    const wav = await blobToWav(blob);
+    const res = await apiFetch('stt', { method: 'POST', body: { audio: await blobToBase64(wav) } });
+    if (currentData[currentIndex] !== item) return;
+    const text = ((res && res.text) || '').trim();
+    if (!text) {
+      feedback.className = 'write-feedback wrong';
+      feedback.textContent = 'Rien entendu, réessaie en parlant plus près du micro.';
+      return;
+    }
+    heardEl.textContent = `Entendu : « ${text} »`;
+    heardEl.classList.remove('hidden');
+    feedback.className = 'write-feedback hidden';
+    handleOralResult([text]);
+  } catch (err) {
+    if (currentData[currentIndex] !== item) return;
+    feedback.className = 'write-feedback wrong';
+    feedback.textContent = err.message || 'Transcription impossible.';
+  }
+}
+
 function toggleListening() {
+  if (oralMode === 'record') {
+    if (oralRecorder) stopOralRecording();
+    else startOralRecording();
+    return;
+  }
   if (!SpeechRecognitionAPI) return;
   if (isListening) { stopRecognition(); return; }
   if (oralSucceeded && !oralRepeatMode) return;

@@ -60,6 +60,15 @@ Points à vérifier au déploiement :
 - Coût : l'audio envoyé est un WAV 16 kHz mono sans silences (environ 30 à 60 Ko pour un mot, quelques centaines de Ko pour une phrase). Les fiches sont mises en cache dans `data/pronunciation-tips.json` : un seul appel par terme et par accent. Garde-fou : 20 appels IA par minute maximum.
 - Taille des requêtes : prévoir au moins 3 Mo côté proxy (`client_max_body_size 3m;` sous Nginx).
 
+## Transcription du mode Oral (repli sans SpeechRecognition)
+
+Quand le navigateur n'expose pas la reconnaissance vocale (Firefox desktop), le mode Oral enregistre le mot dans le navigateur, l'envoie à `POST /api/stt` (jeton `SYNC_TOKEN` requis) et le serveur le transcrit via **Mistral Voxtral**.
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `MISTRAL_API_KEY` | Active la transcription (bouton Parler visible dans le mode Oral) | - |
+| `MISTRAL_STT_MODEL` | Modèle de transcription | `voxtral-mini-latest` |
+
 ## Reverse proxy
 Caddy (`/etc/caddy/Caddyfile`) :
 ```
