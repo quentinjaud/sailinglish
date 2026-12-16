@@ -1,6 +1,14 @@
 # Sailinglish — Notes techniques
 
-## Architecture actuelle
+## Mise à jour déc. 2026 : passage en PWA statique
+Railway abandonné. L'appli est désormais un site statique hébergé sur GitHub Pages :
+- progression dans `localStorage` (clé `sailinglish_progress_<pseudo>`), export/import JSON dans le tableau de bord ;
+- `sw.js` : cache réseau d'abord pour les fichiers de l'appli, cache d'abord pour les polices Google ;
+- `manifest.webmanifest` + `icons/` : installation sur l'écran d'accueil ;
+- `server.js` réduit à un serveur statique de dev ; les routes `/api/*` décrites plus bas n'existent plus.
+Les sections suivantes décrivent l'ancienne architecture serveur, conservées pour l'historique.
+
+## Architecture (historique, avant PWA)
 
 ### Vanilla JS monofichier
 Tout le code client est dans `app.js` (~1200 lignes). Pas de framework, pas de build step, pas de bundler. Le fichier est chargé directement par le navigateur.

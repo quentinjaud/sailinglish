@@ -6,7 +6,13 @@
 <title>Sailin'glish — Apprends la voile en anglais</title>
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
-<link rel="apple-touch-icon" sizes="192x192" href="android-icon-192x192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#faf8f3">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sailin'glish">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -23,7 +29,7 @@
 <div class="container">
   <!-- LOGIN -->
   <div id="loginScreen" class="login-screen">
-    <p>Entre ton pseudo pour sauvegarder ta progression</p>
+    <p>Entre ton pseudo pour sauvegarder ta progression (sur cet appareil)</p>
     <input class="login-input" id="loginInput" type="text" placeholder="Ton pseudo" maxlength="20" autofocus>
     <button class="btn-start" id="loginBtn" onclick="login()">C'est parti</button>
     <p class="existing-label hidden" id="existingLabel">ou reprends ta session :</p>
@@ -145,6 +151,17 @@
     <div class="dash-section">
       <h3>Dernières sessions</h3>
       <div class="session-list" id="sessionList"></div>
+    </div>
+
+    <div class="dash-section">
+      <h3>Sauvegarde</h3>
+      <p class="backup-info">La progression est enregistrée sur cet appareil uniquement. Exporter un fichier de sauvegarde de temps en temps permet de la retrouver (changement de téléphone, cache vidé).</p>
+      <div class="backup-btns">
+        <button class="speak-btn-wide" onclick="exportProgress()">Exporter</button>
+        <button class="speak-btn-wide" onclick="document.getElementById('importFile').click()">Importer</button>
+        <input type="file" id="importFile" accept="application/json,.json" class="hidden" onchange="importProgress(event)">
+      </div>
+      <p class="backup-msg hidden" id="backupMsg"></p>
     </div>
 
     <div class="dash-section notes-section">

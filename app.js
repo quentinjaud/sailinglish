@@ -358,6 +358,31 @@ function updateStreak() {
 
 let sessionStartTime = null;
 
+// Progression stockée sur l'appareil (localStorage), une clé par pseudo
+const PROGRESS_PREFIX = 'sailinglish_progress_';
+
+function loadProgress(user) {
+  try {
+    return JSON.parse(localStorage.getItem(PROGRESS_PREFIX + user) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
+function listLocalUsers() {
+  const users = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith(PROGRESS_PREFIX)) users.push(key.slice(PROGRESS_PREFIX.length));
+  }
+  return users.sort();
+}
+
+// Demande au navigateur de ne pas purger le stockage (best effort)
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persist().catch(() => {});
+}
+
 async function login() {
   const input = document.getElementById('loginInput');
   const name = input.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -365,13 +390,7 @@ async function login() {
   currentUser = name;
   localStorage.setItem('sailinglish_user', name);
 
-  // Load progress from server
-  try {
-    const res = await fetch(`/api/progress/${currentUser}`);
-    progressCache = await res.json();
-  } catch {
-    progressCache = {};
-  }
+  progressCache = loadProgress(currentUser);
   ensureProgressStructure();
 
   document.getElementById('loginScreen').classList.add('hidden');
@@ -392,10 +411,9 @@ function logout() {
 }
 
 // Load existing users into login screen
-async function loadExistingUsers() {
+function loadExistingUsers() {
   try {
-    const res = await fetch('/api/users');
-    const users = await res.json();
+    const users = listLocalUsers();
     const container = document.getElementById('existingUsers');
     container.innerHTML = '';
     if (users.length > 0) {
@@ -425,13 +443,81 @@ async function autoLogin() {
   }
 }
 
-function saveProgressToServer() {
+function saveProgress() {
   if (!currentUser) return;
-  fetch(`/api/progress/${currentUser}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(progressCache)
-  }).catch(() => {});
+  try {
+    localStorage.setItem(PROGRESS_PREFIX + currentUser, JSON.stringify(progressCache));
+  } catch (e) {
+    console.error('Sauvegarde impossible', e);
+  }
+}
+
+// ===================== EXPORT / IMPORT =====================
+function exportProgress() {
+  if (!currentUser) return;
+  const payload = {
+    app: 'sailinglish',
+    version: 1,
+    user: currentUser,
+    exportedAt: new Date().toISOString(),
+    progress: progressCache,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sailinglish-${currentUser}-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setBackupMsg('Sauvegarde téléchargée.');
+}
+
+function importProgress(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if (!file || !currentUser) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try {
+      data = JSON.parse(reader.result);
+    } catch {
+      setBackupMsg('Fichier illisible (JSON invalide).', true);
+      return;
+    }
+    // Accepte un export Sailinglish ou un ancien fichier serveur brut
+    const progress = data && data.app === 'sailinglish' ? data.progress : data;
+    if (!progress || typeof progress !== 'object' || (!progress.terms && !progress.sessions)) {
+      setBackupMsg('Ce fichier ne ressemble pas à une sauvegarde Sailinglish.', true);
+      return;
+    }
+    if (!confirm(`Remplacer la progression de « ${currentUser} » par celle du fichier ?`)) return;
+    progressCache = progress;
+    ensureProgressStructure();
+    saveProgress();
+    renderDashboard();
+    updateMastery();
+    updateDailyReviewCount();
+    setBackupMsg('Progression importée.');
+  };
+  reader.readAsText(file);
+}
+
+function setBackupMsg(text, isError) {
+  const el = document.getElementById('backupMsg');
+  el.textContent = text;
+  el.classList.toggle('error', !!isError);
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), 4000);
+}
+
+// ===================== SERVICE WORKER (PWA) =====================
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
 }
 
 function recordAnswer(termFr, correct) {
@@ -442,7 +528,7 @@ function recordAnswer(termFr, correct) {
   else t.wrong++;
   t.lastSeen = Date.now();
   updateSRS(t, correct);
-  saveProgressToServer();
+  saveProgress();
 }
 
 function recordSession(mode, cat, correct, wrong, total) {
@@ -461,7 +547,7 @@ function recordSession(mode, cat, correct, wrong, total) {
   if (progressCache.sessions.length > 100) {
     progressCache.sessions = progressCache.sessions.slice(-100);
   }
-  saveProgressToServer();
+  saveProgress();
 }
 
 function getMastery(filterCat) {
@@ -1020,7 +1106,7 @@ function renderDashboard() {
 function saveNotes() {
   ensureProgressStructure();
   progressCache.notes = document.getElementById('userNotes').value;
-  saveProgressToServer();
+  saveProgress();
 
   const btn = document.getElementById('notesSaveBtn');
   btn.classList.add('saved');

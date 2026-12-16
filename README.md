@@ -2,7 +2,9 @@
 
 Apprends le vocabulaire de la voile en anglais.
 
-**[sailinglish.up.railway.app](https://sailinglish.up.railway.app/)**
+**[quentinjaud.github.io/sailinglish](https://quentinjaud.github.io/sailinglish/)**
+
+Installable sur téléphone (PWA) : ouvrir le lien dans Chrome (Android) puis menu > « Installer l'application », ou dans Safari (iPhone) > Partager > « Sur l'écran d'accueil ».
 
 ## Le projet
 
@@ -37,16 +39,20 @@ Sailinglish est une app web d'apprentissage du vocabulaire nautique anglais, pen
 ### UX
 - Raccourcis clavier : 1-4 (quiz), espace/flèches (flashcards)
 - Animations : confetti (bonne réponse), shake (erreur), pulse, fade
-- Multi-utilisateur avec sauvegarde de progression
+- Multi-pseudo sur un même appareil, progression enregistrée localement
+- Export / import de la progression (fichier JSON) depuis le tableau de bord
+- PWA : installable, fonctionne hors ligne (sauf le mode Oral, qui a besoin du réseau)
 - Thème sombre, responsive, police accessible (Atkinson Hyperlegible)
 
 ## Stack technique
 
 - **Frontend** : HTML + CSS + vanilla JS (pas de framework)
-- **Backend** : Express.js
-- **Persistence** : fichiers JSON (`/data/{username}.json`)
+- **Backend** : aucun (site statique). `server.js` (Express) sert uniquement au développement local
+- **Persistence** : `localStorage` du navigateur, export/import JSON
+- **Hors ligne** : service worker (`sw.js`) + `manifest.webmanifest`
+- **Audio** : Web Speech API (synthèse + reconnaissance vocale)
 - **Graphiques** : Canvas HTML5 natif
-- **Déploiement** : Railway (auto-deploy sur push master)
+- **Déploiement** : GitHub Pages (branche `master`, racine du dépôt)
 
 ## Lancer en local
 

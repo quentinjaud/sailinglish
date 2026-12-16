@@ -1103,3 +1103,9 @@ header p {
   .voice-group .btn { padding: 0.6rem 0.4rem; font-size: 0.85rem; }
   .voice-group .btn-icon { min-width: 40px; }
 }
+
+/* --- Sauvegarde --- */
+.backup-info { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.8rem; }
+.backup-btns { display: flex; gap: 0.5rem; }
+.backup-msg { margin-top: 0.6rem; font-size: 0.9rem; color: var(--green); text-align: center; }
+.backup-msg.error { color: var(--red); }
