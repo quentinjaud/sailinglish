@@ -392,6 +392,7 @@ async function login() {
 
   progressCache = loadProgress(currentUser);
   ensureProgressStructure();
+  syncProgress();
 
   document.getElementById('loginScreen').classList.add('hidden');
   document.getElementById('menu').classList.remove('hidden');
@@ -450,7 +451,107 @@ function saveProgress() {
   } catch (e) {
     console.error('Sauvegarde impossible', e);
   }
+  scheduleSync();
 }
+
+// ===================== SYNCHRO SERVEUR (optionnelle) =====================
+// Active uniquement si l'appli est servie par server.js avec SYNC_TOKEN
+// et que le jeton a été saisi dans le tableau de bord.
+const SYNC_TOKEN_KEY = 'sailinglish_sync_token';
+const SYNC_LAST_KEY = 'sailinglish_sync_last_';
+let syncAvailable = null;   // null = inconnu, true/false après /api/health
+let syncTimer = null;
+let syncInFlight = false;
+
+async function checkSyncAvailable() {
+  if (syncAvailable !== null) return syncAvailable;
+  try {
+    const res = await fetch('api/health', { cache: 'no-store' });
+    const data = res.ok ? await res.json() : null;
+    syncAvailable = !!(data && data.sync);
+  } catch {
+    syncAvailable = false;
+  }
+  return syncAvailable;
+}
+
+function scheduleSync() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncProgress, 4000);
+}
+
+async function syncProgress() {
+  clearTimeout(syncTimer);
+  const token = localStorage.getItem(SYNC_TOKEN_KEY);
+  if (!currentUser || !token || syncInFlight || !navigator.onLine) return;
+  if (!(await checkSyncAvailable())) return;
+  syncInFlight = true;
+  const user = currentUser;
+  try {
+    const res = await fetch(`api/progress/${encodeURIComponent(user)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify(progressCache),
+      cache: 'no-store',
+    });
+    if (res.status === 401) { setSyncStatus('Jeton refusé par le serveur.', true); return; }
+    if (!res.ok) { setSyncStatus(`Erreur serveur (${res.status}).`, true); return; }
+    const merged = await res.json();
+    if (user !== currentUser) return;
+    // Fusion avec ce qui a pu changer pendant la requête
+    progressCache = mergeProgress(progressCache, merged);
+    ensureProgressStructure();
+    localStorage.setItem(PROGRESS_PREFIX + user, JSON.stringify(progressCache));
+    localStorage.setItem(SYNC_LAST_KEY + user, new Date().toISOString());
+    setSyncStatus();
+    if (!document.getElementById('menu').classList.contains('hidden')) {
+      updateMastery();
+      updateDailyReviewCount();
+    }
+  } catch {
+    setSyncStatus('Serveur injoignable, nouvel essai plus tard.', true);
+  } finally {
+    syncInFlight = false;
+  }
+}
+
+function setSyncStatus(errorText) {
+  const el = document.getElementById('syncStatus');
+  if (!el) return;
+  if (errorText) {
+    el.textContent = errorText;
+    el.classList.add('error');
+    return;
+  }
+  el.classList.remove('error');
+  const token = localStorage.getItem(SYNC_TOKEN_KEY);
+  const last = currentUser && localStorage.getItem(SYNC_LAST_KEY + currentUser);
+  if (!token) el.textContent = 'Synchro désactivée : saisir le jeton du serveur.';
+  else if (last) el.textContent = `Dernière synchro : ${new Date(last).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}`;
+  else el.textContent = 'Jamais synchronisé.';
+}
+
+async function renderSyncSection() {
+  const section = document.getElementById('syncSection');
+  const available = await checkSyncAvailable();
+  section.classList.toggle('hidden', !available);
+  if (!available) return;
+  document.getElementById('syncToken').value = localStorage.getItem(SYNC_TOKEN_KEY) || '';
+  setSyncStatus();
+}
+
+function saveSyncToken() {
+  const token = document.getElementById('syncToken').value.trim();
+  if (token) localStorage.setItem(SYNC_TOKEN_KEY, token);
+  else localStorage.removeItem(SYNC_TOKEN_KEY);
+  setSyncStatus();
+  syncProgress().then(() => { if (document.getElementById('dashboard').offsetParent) renderDashboard(); });
+}
+
+window.addEventListener('online', () => syncProgress());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncProgress();
+});
 
 // ===================== EXPORT / IMPORT =====================
 function exportProgress() {
@@ -548,6 +649,7 @@ function recordSession(mode, cat, correct, wrong, total) {
     progressCache.sessions = progressCache.sessions.slice(-100);
   }
   saveProgress();
+  syncProgress();
 }
 
 function getMastery(filterCat) {
@@ -1063,6 +1165,7 @@ function closeDashboard() {
 
 function renderDashboard() {
   ensureProgressStructure();
+  renderSyncSection();
 
   // Stats cards
   let mastered = 0;
@@ -1106,6 +1209,7 @@ function renderDashboard() {
 function saveNotes() {
   ensureProgressStructure();
   progressCache.notes = document.getElementById('userNotes').value;
+  progressCache.notesUpdatedAt = Date.now();
   saveProgress();
 
   const btn = document.getElementById('notesSaveBtn');

@@ -155,13 +155,23 @@
 
     <div class="dash-section">
       <h3>Sauvegarde</h3>
-      <p class="backup-info">La progression est enregistrée sur cet appareil uniquement. Exporter un fichier de sauvegarde de temps en temps permet de la retrouver (changement de téléphone, cache vidé).</p>
+      <p class="backup-info">La progression est enregistrée sur cet appareil. Exporter un fichier de sauvegarde de temps en temps permet de la retrouver (changement de téléphone, cache vidé).</p>
       <div class="backup-btns">
         <button class="speak-btn-wide" onclick="exportProgress()">Exporter</button>
         <button class="speak-btn-wide" onclick="document.getElementById('importFile').click()">Importer</button>
         <input type="file" id="importFile" accept="application/json,.json" class="hidden" onchange="importProgress(event)">
       </div>
       <p class="backup-msg hidden" id="backupMsg"></p>
+    </div>
+
+    <div class="dash-section hidden" id="syncSection">
+      <h3>Synchro serveur</h3>
+      <p class="backup-info">La progression est aussi sauvegardée sur le serveur (copie quotidienne gardée 30 jours) et partagée entre appareils.</p>
+      <div class="write-input-row">
+        <input type="password" id="syncToken" class="write-input" placeholder="Jeton du serveur" autocomplete="off">
+        <button class="write-submit-btn" onclick="saveSyncToken()">OK</button>
+      </div>
+      <p class="backup-msg" id="syncStatus"></p>
     </div>
 
     <div class="dash-section notes-section">
@@ -279,6 +289,7 @@
   </div>
 </div>
 
+<script src="progress-merge.js"></script>
 <script src="app.js"></script>
 
 </body>

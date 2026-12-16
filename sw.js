@@ -1,12 +1,13 @@
 // Service worker Sailin'glish : cache des fichiers pour l'usage hors ligne.
 // Incrémenter CACHE_VERSION à chaque modification des fichiers de l'appli.
-const CACHE_VERSION = 'sailinglish-v1';
+const CACHE_VERSION = 'sailinglish-v2';
 const FONT_CACHE = 'sailinglish-fonts';
 const APP_SHELL = [
   './',
   'index.html',
   'style.css',
   'app.js',
+  'progress-merge.js',
   'manifest.webmanifest',
   'logo-sailinglish.png',
   'favicon.ico',
@@ -46,6 +47,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
+  // L'API de synchro ne passe jamais par le cache
+  if (url.pathname.includes('/api/')) return;
 
   // Fichiers de l'appli : réseau d'abord (mises à jour immédiates), cache si hors ligne
   event.respondWith(

@@ -47,18 +47,18 @@ Sailinglish est une app web d'apprentissage du vocabulaire nautique anglais, pen
 ## Stack technique
 
 - **Frontend** : HTML + CSS + vanilla JS (pas de framework)
-- **Backend** : aucun (site statique). `server.js` (Express) sert uniquement au développement local
-- **Persistence** : `localStorage` du navigateur, export/import JSON
+- **Backend** : `server.js` (Express) sert la PWA et synchronise la progression sur disque (optionnel, jeton `SYNC_TOKEN`). Déploiement VPS : voir `DEPLOIEMENT.md`
+- **Persistence** : `localStorage` du navigateur (hors ligne), synchro serveur avec fusion (`progress-merge.js`), export/import JSON
 - **Hors ligne** : service worker (`sw.js`) + `manifest.webmanifest`
 - **Audio** : Web Speech API (synthèse + reconnaissance vocale)
 - **Graphiques** : Canvas HTML5 natif
-- **Déploiement** : GitHub Pages (branche `master`, racine du dépôt)
+- **Déploiement** : VPS (recommandé, avec synchro) ou GitHub Pages (sans synchro)
 
 ## Lancer en local
 
 ```bash
 npm install
-npm start
+SYNC_TOKEN=dev npm start   # sans SYNC_TOKEN : pas de synchro
 # -> http://localhost:3000
 ```
 

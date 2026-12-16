@@ -35,7 +35,8 @@
 - [x] **Animations de feedback** : confettis sur bonne réponse, shake sur erreur
 - [ ] **Mode sombre / clair** : toggle de thème
 - [x] **PWA** : installation sur mobile, fonctionnement offline, progression locale + export/import
-- [ ] **Synchro entre appareils** : optionnelle, via un serveur perso (piste Michelle)
+- [x] **Synchro entre appareils** : serveur perso (VPS), jeton, fusion, sauvegarde quotidienne 30 j
+- [ ] **Déploiement sur le VPS** : à faire par Michelle (voir DEPLOIEMENT.md)
 - [x] **Raccourcis clavier** : 1-4 pour les réponses quiz, espace pour retourner la carte
 
 ## 7. Contenu
