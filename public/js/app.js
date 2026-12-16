@@ -162,9 +162,12 @@ function showQuestion() {
     });
   }
   if (distractors.length < 3) {
-    const pool = DATA.filter(d => d.en !== item.en && !distractors.includes(d.en) && (gameCat === 'all' || d.cat === item.cat));
-    shuffle(pool);
-    pool.forEach(d => { if (distractors.length < 3) distractors.push(d.en); });
+    // Même catégorie d'abord : évite de mélanger « Lofer » (manœuvre) et « Lofe ! » (commande),
+    // deux bonnes réponses possibles. Les autres catégories ne servent qu'en complément.
+    const candidates = d => d.en !== item.en && !distractors.includes(d.en);
+    const sameCat = shuffle(DATA.filter(d => d.cat === item.cat && candidates(d)));
+    const others = shuffle(DATA.filter(d => d.cat !== item.cat && d.cat !== 'commands' && item.cat !== 'commands' && candidates(d)));
+    [...sameCat, ...others].forEach(d => { if (distractors.length < 3) distractors.push(d.en); });
   }
   const options = [item.en, ...distractors];
   shuffle(options);

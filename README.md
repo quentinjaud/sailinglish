@@ -8,7 +8,7 @@ Hébergée sur un VPS personnel (voir `DEPLOIEMENT.md`). Installable sur télép
 
 Sailinglish est une app web d'apprentissage du vocabulaire nautique anglais, pensée pour les francophones qui naviguent en équipage international ou préparent des certifications (RYA, ASA...).
 
-187 termes couvrent 11 catégories : parties du bateau, gréement, allures, manoeuvres, noeuds, météo, port & mouillage, sécurité, vie à bord, navigation, commandes d'encadrement.
+194 termes couvrent 11 catégories : parties du bateau, gréement, allures, manoeuvres, noeuds, météo, port & mouillage, sécurité, vie à bord, navigation, commandes d'encadrement.
 
 ## Fonctionnalités
 
