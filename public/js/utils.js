@@ -19,6 +19,19 @@ function localDateKey(date = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// Retire les précisions entre parenthèses : "Fixed light (F)" -> "Fixed light"
+function withoutParens(text) {
+  return text.replace(/\s*\([^)]*\)/g, '').trim();
+}
+
+// Réponses acceptées : chaque alternative "A / B", avec et sans sa précision entre parenthèses
+function answerVariants(en) {
+  return en.split(' / ').map(s => s.trim()).flatMap(a => {
+    const bare = withoutParens(a);
+    return bare && bare !== a ? [a, bare] : [a];
+  });
+}
+
 function normalizeAnswer(str) {
   return str
     .toLowerCase()

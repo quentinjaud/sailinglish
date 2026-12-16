@@ -116,7 +116,7 @@ function drawRadarChart(theme) {
     ctx.moveTo(cx, cy);
     ctx.lineTo(...point(i, R));
     ctx.stroke();
-    ctx.fillText(CATEGORIES[cat].label, ...point(i, R + 22));
+    ctx.fillText(CATEGORIES[cat].short || CATEGORIES[cat].label, ...point(i, R + 22));
   });
 
   const pts = cats.map((cat, i) => point(i, R * getMastery(cat) / 100));

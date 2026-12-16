@@ -436,7 +436,7 @@ function backToMenu() {
 // ===================== WRITE MODE =====================
 function checkWriteAnswer(userInput, correctEn, item) {
   const userNorm = normalizeAnswer(userInput);
-  const alternatives = correctEn.split(' / ').map(s => s.trim());
+  const alternatives = answerVariants(correctEn);
 
   // Pass 1: exact match after normalization
   for (const alt of alternatives) {

@@ -44,4 +44,6 @@
 ## 7. Contenu
 - [ ] **Import/export de vocabulaire** : permettre d'ajouter ses propres termes
 - [x] **Phrases en contexte** : 31 consignes de mono à traduire, matching intelligent (mots-clés + fuzzy mot-à-mot)
+- [x] **Balisage & feux, météo marine BBC** : 83 termes + 8 phrases de bulletin
+- [ ] **Écoute de vrais bulletins** : extraits audio du shipping forecast pour l'entraînement à la compréhension
 - [ ] **Images illustratives** : schéma du bateau avec les termes annotés

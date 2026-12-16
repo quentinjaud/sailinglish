@@ -70,7 +70,7 @@ async function showPronunciationTips(panel) {
   try {
     if (!tipsMemo.has(key)) {
       setCoachStatus(panel, 'Préparation de la fiche…');
-      tipsMemo.set(key, await apiFetch('ai/tips', { method: 'POST', body: { target: item.en, fr: item.fr, accent: voicePrefs.accent } }));
+      tipsMemo.set(key, await apiFetch('ai/tips', { method: 'POST', body: { target: withoutParens(item.en), fr: item.fr, accent: voicePrefs.accent } }));
     }
     const t = tipsMemo.get(key);
     setCoachStatus(panel, '');
@@ -208,7 +208,7 @@ async function analyseRecording(panel, item, blob) {
     coachRecordingUrl = URL.createObjectURL(wav);
     const result = await apiFetch('ai/assess', {
       method: 'POST',
-      body: { target: item.en, fr: item.fr, accent: voicePrefs.accent, audio: await blobToBase64(wav) },
+      body: { target: withoutParens(item.en), fr: item.fr, accent: voicePrefs.accent, audio: await blobToBase64(wav) },
     });
     if (panel._getItem() !== item) return; // l'utilisateur est passé à la suite
     setCoachStatus(panel, '');

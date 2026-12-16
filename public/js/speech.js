@@ -28,7 +28,7 @@ function pickVoice(lang) {
 
 // "Helm / Tiller" -> "Helm. Tiller." pour marquer une pause entre les alternatives
 function toSpeechText(en) {
-  return en.split(' / ').map(s => s.trim()).join('. ');
+  return withoutParens(en).split(' / ').map(s => s.trim()).join('. ');
 }
 
 // manual: clic volontaire ; un 2e clic sur le même texte en moins de 4 s lit plus lentement
@@ -139,7 +139,7 @@ function compact(str) {
 
 // Évalue une transcription. Retourne { status: 'correct' | 'almost' | 'wrong', accepted }
 function checkSpokenAnswer(transcript, item) {
-  const alternatives = item.en.split(' / ').map(s => s.trim());
+  const alternatives = answerVariants(item.en);
   const heard = compact(transcript);
 
   for (const alt of alternatives) {
