@@ -250,6 +250,7 @@ header p {
   transition: background 0.2s;
   text-align: center;
   word-break: break-word;
+  position: relative;
 }
 
 .option-btn:hover:not(.disabled) {
@@ -274,7 +275,7 @@ header p {
   color: var(--red);
 }
 
-.option-btn.disabled { cursor: default; opacity: 0.5; }
+.option-btn.disabled { cursor: pointer; opacity: 0.5; } /* re-cliquable pour écouter */
 .option-btn.correct.disabled { opacity: 1; }
 
 .next-btn {
@@ -987,7 +988,6 @@ header p {
 }
 
 /* --- Keyboard hints on quiz buttons --- */
-.option-btn { position: relative; }
 .option-btn::after {
   content: attr(data-key);
   position: absolute;
@@ -998,12 +998,10 @@ header p {
   opacity: 0.6;
 }
 
-@media (max-width: 480px) {
-  .option-btn::after { display: none; }
-}
 
 /* --- Responsive --- */
 @media (max-width: 480px) {
+  .option-btn::after { display: none; }
   header p { display: none; }
   header h1 { font-size: 1.6rem; }
   .question-text { font-size: 1.3rem; }
@@ -1028,7 +1026,6 @@ header p {
   font-style: italic;
 }
 
-.option-btn.disabled { cursor: pointer; }
 
 .speak-btn {
   margin-top: 0.8rem;
@@ -1109,3 +1106,68 @@ header p {
 .backup-btns { display: flex; gap: 0.5rem; }
 .backup-msg { margin-top: 0.6rem; font-size: 0.9rem; color: var(--green); text-align: center; }
 .backup-msg.error { color: var(--red); }
+
+.session-empty { color: var(--text-muted); font-size: 0.85rem; text-align: center; }
+.session-score.good { color: var(--green); }
+.session-score.mid { color: var(--sunflower); }
+.session-score.bad { color: var(--red); }
+
+/* --- Coach IA --- */
+.coach-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1rem;
+  background: var(--bg-card);
+  border: 1px solid #d5cfc3;
+  border-radius: 14px;
+}
+.coach-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.coach-btn {
+  flex: 1;
+  min-width: 140px;
+  padding: 0.8rem;
+  border: 1px solid var(--sunflower);
+  background: none;
+  color: var(--sunflower-dark);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.coach-btn:hover { background: var(--bg-hover); }
+.coach-btn.recording {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--bg);
+  animation: micPulse 1.2s ease-out infinite;
+}
+.coach-status { font-size: 0.9rem; color: var(--text-muted); text-align: center; font-style: italic; }
+.coach-status.error { color: var(--red); font-style: normal; }
+.coach-tips-card, .coach-result { display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.95rem; }
+.coach-tips-card ul, .coach-issues { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.tips-ipa { font-size: 1.15rem; text-align: center; color: var(--text); font-family: 'Charis SIL', 'Doulos SIL', 'Gentium Plus', serif; }
+.tips-label { color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; margin-right: 0.3rem; }
+.coach-score-row { display: flex; align-items: center; gap: 0.9rem; }
+.coach-score {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--bg);
+}
+.coach-score.good { background: var(--green); }
+.coach-score.mid { background: var(--sunflower); }
+.coach-score.bad { background: var(--red); }
+.coach-verdict { font-weight: 700; }
+.coach-heard { color: var(--text-muted); font-size: 0.9rem; }
+.coach-summary { line-height: 1.5; }
+.coach-tip { color: var(--sunflower-dark); margin-top: 0.15rem; }
+.coach-disclaimer { font-size: 0.75rem; color: var(--text-muted); text-align: center; font-style: italic; }

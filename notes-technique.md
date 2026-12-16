@@ -1,5 +1,11 @@
 # Sailinglish — Notes techniques
 
+## Mise à jour déc. 2026 (2) : nettoyage et coach IA
+- Front déplacé dans `public/`, `app.js` (2 200 lignes) découpé en `js/utils.js`, `data.js`, `storage.js`, `speech.js`, `coach.js`, `dashboard.js`, `app.js` (scripts classiques, ordre de chargement dans `index.html`).
+- Corrections : radar faux quand le mode Phrases était sélectionné, révision du jour qui écrasait le mode/la catégorie du menu, dates (streak, heatmap) en UTC au lieu de l'heure locale, normalisation des apostrophes typographiques inopérante, code mort dans la heatmap, couleurs/police des graphiques hors thème, graphiques flous sur écrans haute densité.
+- Révision du jour : termes vus arrivés à échéance + 10 nouveaux termes max (avant : les 187 termes jamais vus comptaient comme « à revoir »).
+- Coach IA : voir `lib/ai.js` et `public/js/coach.js`. L'enregistrement est converti en WAV 16 kHz mono côté navigateur (format accepté par OpenRouter, pas de ffmpeg côté serveur). Historique des notes dans `progress.pronunciation` (synchronisé).
+
 ## Mise à jour déc. 2026 : passage en PWA statique
 Railway abandonné. L'appli est désormais un site statique hébergé sur GitHub Pages :
 - progression dans `localStorage` (clé `sailinglish_progress_<pseudo>`), export/import JSON dans le tableau de bord ;

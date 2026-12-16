@@ -2,9 +2,16 @@
 
 Document de passation pour l'installation sur le VPS (Hetzner). L'appli est une PWA servie par `server.js` (Node/Express), qui synchronise aussi la progression des utilisateurs sur disque.
 
+## Architecture
+- `public/` : l'appli (PWA), seul dossier servi au navigateur.
+- `server.js` : sert `public/`, API de synchro (`/api/progress`) et du coach IA (`/api/ai/*`).
+- `lib/ai.js` : appels OpenRouter (analyse audio) et Ollama Cloud (fiches de prononciation). Les clés restent sur le serveur.
+- `data/` : progressions, sauvegardes quotidiennes, cache des fiches (`pronunciation-tips.json`).
+
 ## Ce qu'il faut obtenir
 - L'appli accessible en **HTTPS** sur un sous-domaine (ex. `sailinglish.<domaine>`). HTTPS est obligatoire : sans lui, ni l'installation sur téléphone ni le micro (mode Oral) ne fonctionnent.
-- La synchro activée par un jeton secret (`SYNC_TOKEN`).
+- La synchro activée par un jeton secret (`SYNC_TOKEN`), qui protège aussi les routes IA.
+- Le coach IA activé avec les clés OpenRouter et Ollama Cloud (voir ci-dessous).
 - Le dossier `data/` sauvegardé avec le reste des sauvegardes du VPS.
 
 ## Choix de la méthode
@@ -21,11 +28,39 @@ Document de passation pour l'installation sur le VPS (Hetzner). L'appli est une 
 ```bash
 git clone https://github.com/quentinjaud/sailinglish.git
 cd sailinglish
-echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env    # garder ce jeton : il sera saisi dans l'appli
+cat > .env <<EOT
+SYNC_TOKEN=$(openssl rand -hex 24)
+OPENROUTER_API_KEY=sk-or-...
+OLLAMA_API_KEY=...
+EOT
+# garder SYNC_TOKEN : il sera saisi dans l'appli (Tableau de bord > Synchro serveur)
 mkdir -p data && sudo chown 1000:1000 data          # le conteneur tourne en utilisateur node (uid 1000)
 docker compose up -d --build
-curl -s http://127.0.0.1:3000/api/health            # attendu : {"ok":true,"sync":true}
+curl -s http://127.0.0.1:3000/api/health
+# attendu : {"ok":true,"sync":true,"ai":{"assess":true,"tips":true}}
 ```
+
+## Coach IA de prononciation
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `OPENROUTER_API_KEY` | Active l'analyse audio (« Analyse IA de ma prononciation ») | - |
+| `OPENROUTER_AUDIO_MODEL` | Modèle OpenRouter **acceptant l'audio en entrée** | `google/gemini-2.5-flash` |
+| `OPENROUTER_TEXT_MODEL` | Modèle texte de secours pour les fiches si pas d'Ollama | = modèle audio |
+| `OLLAMA_API_KEY` | Active les fiches « Comment prononcer ? » via Ollama Cloud | - |
+| `OLLAMA_MODEL` | Modèle Ollama Cloud | `gemma4:31b` |
+
+Points à vérifier au déploiement :
+- **Les deux modèles par défaut sont des suppositions** : vérifier sur openrouter.ai/models (filtre « audio input ») et dans la bibliothèque cloud d'Ollama qu'ils existent et ne sont pas retirés, sinon en choisir d'autres. Le modèle audio doit accepter un contenu `input_audio` au format `wav`.
+- Format d'appel OpenRouter utilisé : `POST /api/v1/chat/completions`, message `[{type:"text"}, {type:"input_audio", input_audio:{data:<base64>, format:"wav"}}]`.
+- Format Ollama Cloud : `POST https://ollama.com/api/chat`, `Authorization: Bearer <clé>`, `stream:false`. Les modèles cloud ne gèrent pas les sorties structurées : le serveur extrait le JSON de la réponse texte.
+- Test rapide d'une fiche :
+  ```bash
+  curl -s -X POST http://127.0.0.1:3000/api/ai/tips -H "Authorization: Bearer $SYNC_TOKEN" \
+       -H 'Content-Type: application/json' -d '{"target":"Starboard","accent":"en-GB"}'
+  ```
+  Une erreur 502 renvoie le détail de l'erreur du fournisseur dans les logs (`docker compose logs`).
+- Coût : l'audio envoyé est un WAV 16 kHz mono sans silences (environ 30 à 60 Ko pour un mot, quelques centaines de Ko pour une phrase). Les fiches sont mises en cache dans `data/pronunciation-tips.json` : un seul appel par terme et par accent. Garde-fou : 20 appels IA par minute maximum.
+- Taille des requêtes : prévoir au moins 3 Mo côté proxy (`client_max_body_size 3m;` sous Nginx).
 
 ## Reverse proxy
 Caddy (`/etc/caddy/Caddyfile`) :
@@ -37,14 +72,15 @@ sailinglish.<domaine> {
 ```
 puis `sudo systemctl reload caddy`.
 
-Nginx : un `server` HTTPS (certbot) avec `proxy_pass http://127.0.0.1:3000;` et `client_max_body_size 2m;`.
+Nginx : un `server` HTTPS (certbot) avec `proxy_pass http://127.0.0.1:3000;` et `client_max_body_size 3m;`.
 
 Si le port 3000 est déjà pris, changer `127.0.0.1:3000:3000` en `127.0.0.1:<autre>:3000` dans `docker-compose.yml` et dans le proxy.
 
 ## Vérifications
 - `https://sailinglish.<domaine>/` affiche l'écran de pseudo.
-- `https://sailinglish.<domaine>/api/health` renvoie `{"ok":true,"sync":true}`.
-- `https://sailinglish.<domaine>/server.js` et `/data/...` renvoient 404 (seuls les fichiers de l'appli sont servis).
+- `https://sailinglish.<domaine>/api/health` renvoie `{"ok":true,"sync":true,"ai":{"assess":true,"tips":true}}`.
+- `https://sailinglish.<domaine>/server.js` renvoie 404 (seul `public/` est servi).
+- Mode Oral : après une réponse, le panneau « Analyse IA » apparaît ; un enregistrement renvoie une note et des conseils.
 - Dans l'appli : Tableau de bord > « Synchro serveur » > saisir le jeton > « Dernière synchro : … » s'affiche, et un fichier `data/<pseudo>.json` apparaît.
 
 ## Mise à jour
@@ -59,7 +95,8 @@ Le service worker récupère la nouvelle version au lancement suivant de l'appli
 - Restaurer : arrêter le conteneur, copier une sauvegarde sur `data/<pseudo>.json`, relancer.
 
 ## Sécurité
-- Un seul jeton partagé protège toutes les données : pas de comptes. Suffisant pour un usage perso / petit groupe.
+- Un seul jeton partagé protège les données et les routes IA (qui coûtent de l'argent) : pas de comptes. Une protection d'accès en amont (ex. Authelia) s'ajoute sans modification de l'appli.
+- Si un proxy d'authentification est placé devant : laisser passer `manifest.webmanifest`, `sw.js` et `icons/` ou vérifier que l'installation de la PWA fonctionne toujours (certains navigateurs chargent le manifest sans cookies).
 - Ne pas commiter `.env`.
 - Le conteneur n'écoute que sur `127.0.0.1` ; seul le proxy est exposé.
 
@@ -84,4 +121,4 @@ Après `npm ci --omit=dev` dans `/opt/sailinglish`, puis `systemctl enable --now
 - Le navigateur garde toujours sa copie locale (hors ligne possible).
 - `PUT /api/progress/:pseudo` (en-tête `Authorization: Bearer <SYNC_TOKEN>`) : le serveur fusionne la copie reçue avec la sienne et renvoie le résultat. Règles de fusion dans `progress-merge.js` (terme le plus récemment vu, union des sessions, etc.).
 - Déclenchement : connexion, fin de session, 4 s après une réponse, retour du réseau, retour sur l'appli.
-- La version GitHub Pages (si activée) fonctionne sans synchro : la section « Synchro serveur » n'apparaît que si l'appli est servie par ce serveur.
+- Sans serveur (fichiers de `public/` servis en statique), l'appli fonctionne sans synchro ni IA : ces sections n'apparaissent que si l'appli est servie par `server.js`.

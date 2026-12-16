@@ -3,7 +3,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY . .
+COPY server.js ./
+COPY lib ./lib
+COPY public ./public
 ENV DATA_DIR=/data
 VOLUME ["/data"]
 EXPOSE 3000

@@ -5,13 +5,15 @@
 // - sessions : union, dédoublonnée par date + mode, triée, 100 max
 // - streak : celle dont lastDate est la plus récente, best = max
 // - notes : la plus récemment modifiée (notesUpdatedAt)
+// - pronunciation (historique du coach IA) : par terme, l'entrée la plus récente (lastAt)
 (function (root) {
-  function mergeTerms(a, b) {
+  // Fusion clé par clé : garde l'entrée dont le champ date est le plus récent
+  function mergeByDate(a, b, dateField) {
     const out = Object.assign({}, a);
     Object.keys(b || {}).forEach((k) => {
-      const ta = out[k];
-      const tb = b[k];
-      if (!ta || ((tb && tb.lastSeen) || 0) > ((ta && ta.lastSeen) || 0)) out[k] = tb;
+      const ea = out[k];
+      const eb = b[k];
+      if (!ea || ((eb && eb[dateField]) || 0) > ((ea && ea[dateField]) || 0)) out[k] = eb;
     });
     return out;
   }
@@ -42,7 +44,8 @@
     b = b || {};
     const notesFromB = (b.notesUpdatedAt || 0) > (a.notesUpdatedAt || 0);
     return {
-      terms: mergeTerms(a.terms || {}, b.terms || {}),
+      terms: mergeByDate(a.terms, b.terms, 'lastSeen'),
+      pronunciation: mergeByDate(a.pronunciation, b.pronunciation, 'lastAt'),
       sessions: mergeSessions(a.sessions, b.sessions),
       streak: mergeStreak(a.streak, b.streak),
       notes: notesFromB ? (b.notes || '') : (a.notes || b.notes || ''),

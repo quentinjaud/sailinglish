@@ -1,56 +1,64 @@
-// Serveur Sailinglish : sert l'appli (PWA) et synchronise la progression sur disque.
+// Serveur Sailin'glish : sert la PWA (dossier public/), synchronise la progression sur disque
+// et relaie le coach de prononciation IA (les clés API restent côté serveur).
+//
 // Variables d'environnement :
 //   PORT        port d'écoute (défaut 3000)
-//   DATA_DIR    dossier des sauvegardes (défaut ./data)
-//   SYNC_TOKEN  jeton exigé pour lire/écrire la progression ; sans lui, la synchro est désactivée
+//   DATA_DIR    dossier des données (défaut ./data)
+//   SYNC_TOKEN  jeton exigé par toutes les routes /api (sauf /api/health) ; sans lui, API désactivée
+//   + variables du coach IA : voir lib/ai.js
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
-const { mergeProgress } = require('./progress-merge');
+const { mergeProgress } = require('./public/js/progress-merge');
+const ai = require('./lib/ai');
 
-const app = express();
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const SYNC_TOKEN = process.env.SYNC_TOKEN || '';
 const BACKUP_DAYS = 30;
+const AI_RATE_PER_MIN = 20;
+const MAX_AUDIO_BASE64 = 1.5 * 1024 * 1024; // ~20 s de WAV 16 kHz mono
 
 fs.mkdirSync(BACKUP_DIR, { recursive: true });
+const tipsCache = ai.createTipsCache(DATA_DIR);
 
+const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '2mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+app.use('/api', express.json({ limit: '3mb' }));
 
-// Fichiers de l'appli uniquement (pas les données ni le code serveur)
-const PUBLIC_FILES = new Set([
-  'index.html', 'style.css', 'app.js', 'progress-merge.js', 'sw.js', 'manifest.webmanifest',
-  'logo-sailinglish.png', 'favicon.ico', 'favicon-32x32.png',
-]);
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-app.use('/icons', express.static(path.join(__dirname, 'icons')));
-app.get('/:file', (req, res, next) => {
-  if (!PUBLIC_FILES.has(req.params.file)) return next();
-  res.sendFile(path.join(__dirname, req.params.file));
-});
-
-// ---- API de synchronisation ----
-app.get('/api/health', (req, res) => {
-  res.json({ ok: true, sync: !!SYNC_TOKEN });
-});
-
+// ---------- Authentification / garde-fous ----------
 function requireToken(req, res, next) {
-  if (!SYNC_TOKEN) return res.status(503).json({ error: 'sync-disabled' });
-  const auth = req.get('authorization') || '';
-  if (auth !== `Bearer ${SYNC_TOKEN}`) return res.status(401).json({ error: 'bad-token' });
+  if (!SYNC_TOKEN) return res.status(503).json({ error: 'api-disabled' });
+  if (req.get('authorization') !== `Bearer ${SYNC_TOKEN}`) return res.status(401).json({ error: 'bad-token' });
   next();
 }
 
-function sanitize(name) {
-  return String(name).replace(/[^a-zA-Z0-9_-]/g, '').substring(0, 30) || 'default';
+// Limite simple en mémoire : évite qu'une boucle côté client fasse exploser la facture IA
+const aiCalls = [];
+function aiRateLimit(req, res, next) {
+  const now = Date.now();
+  while (aiCalls.length && now - aiCalls[0] > 60000) aiCalls.shift();
+  if (aiCalls.length >= AI_RATE_PER_MIN) return res.status(429).json({ error: 'rate-limited' });
+  aiCalls.push(now);
+  next();
 }
 
-function userFile(user) {
-  return path.join(DATA_DIR, `${sanitize(user)}.json`);
+function sendError(res, err) {
+  const status = err.status || (String(err.message).startsWith('upstream-') ? 502 : 500);
+  if (status >= 500) console.error('[api]', err.message, err.detail || '');
+  res.status(status).json({ error: err.message });
 }
+
+// ---------- Santé ----------
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, sync: !!SYNC_TOKEN, ai: SYNC_TOKEN ? ai.status() : { assess: false, tips: false } });
+});
+
+// ---------- Progression ----------
+const sanitize = name => String(name).replace(/[^a-zA-Z0-9_-]/g, '').substring(0, 30) || 'default';
+const userFile = user => path.join(DATA_DIR, `${sanitize(user)}.json`);
 
 function readProgress(user) {
   try {
@@ -60,25 +68,17 @@ function readProgress(user) {
   }
 }
 
-// Écriture atomique + une copie par jour dans backups/ (30 jours gardés)
+// Écriture atomique + une copie par jour dans backups/ (BACKUP_DAYS gardées)
 function writeProgress(user, data) {
   const file = userFile(user);
-  const tmp = `${file}.tmp`;
   const json = JSON.stringify(data, null, 2);
-  fs.writeFileSync(tmp, json);
-  fs.renameSync(tmp, file);
+  fs.writeFileSync(`${file}.tmp`, json);
+  fs.renameSync(`${file}.tmp`, file);
 
-  const day = new Date().toISOString().slice(0, 10);
-  fs.writeFileSync(path.join(BACKUP_DIR, `${sanitize(user)}-${day}.json`), json);
-  pruneBackups(sanitize(user));
-}
-
-function pruneBackups(user) {
-  const files = fs.readdirSync(BACKUP_DIR)
-    .filter((f) => f.startsWith(`${user}-`) && f.endsWith('.json'))
-    .sort();
-  files.slice(0, Math.max(0, files.length - BACKUP_DAYS))
-    .forEach((f) => fs.unlinkSync(path.join(BACKUP_DIR, f)));
+  const name = sanitize(user);
+  fs.writeFileSync(path.join(BACKUP_DIR, `${name}-${new Date().toISOString().slice(0, 10)}.json`), json);
+  const old = fs.readdirSync(BACKUP_DIR).filter(f => f.startsWith(`${name}-`)).sort().slice(0, -BACKUP_DAYS);
+  old.forEach(f => fs.unlinkSync(path.join(BACKUP_DIR, f)));
 }
 
 app.get('/api/progress/:user', requireToken, (req, res) => {
@@ -95,8 +95,43 @@ app.put('/api/progress/:user', requireToken, (req, res) => {
   res.json(merged);
 });
 
+// ---------- Coach de prononciation IA ----------
+function readTarget(body) {
+  const target = typeof body.target === 'string' ? body.target.trim() : '';
+  if (!target || target.length > 300) return null;
+  return {
+    target,
+    fr: typeof body.fr === 'string' ? body.fr.slice(0, 300) : '',
+    accent: body.accent === 'en-US' ? 'en-US' : 'en-GB',
+  };
+}
+
+app.post('/api/ai/assess', requireToken, aiRateLimit, async (req, res) => {
+  const params = readTarget(req.body || {});
+  const audio = req.body && req.body.audio;
+  if (!params || typeof audio !== 'string' || !audio || audio.length > MAX_AUDIO_BASE64) {
+    return res.status(400).json({ error: 'bad-request' });
+  }
+  try {
+    res.json(await ai.assess({ ...params, audioBase64: audio }));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.post('/api/ai/tips', requireToken, aiRateLimit, async (req, res) => {
+  const params = readTarget(req.body || {});
+  if (!params) return res.status(400).json({ error: 'bad-request' });
+  try {
+    res.json(await ai.tips(params, tipsCache));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 const server = app.listen(PORT, () => {
-  console.log(`Sailinglish on port ${PORT} (sync ${SYNC_TOKEN ? 'on' : 'off'}, data: ${DATA_DIR})`);
+  const s = ai.status();
+  console.log(`Sailin'glish on port ${PORT} | sync ${SYNC_TOKEN ? 'on' : 'off'} | IA analyse ${s.assess ? 'on' : 'off'}, fiches ${s.tips ? 'on' : 'off'} | data ${DATA_DIR}`);
 });
 
 process.on('SIGTERM', () => server.close(() => process.exit(0)));

@@ -2,9 +2,7 @@
 
 Apprends le vocabulaire de la voile en anglais.
 
-**[quentinjaud.github.io/sailinglish](https://quentinjaud.github.io/sailinglish/)**
-
-Installable sur téléphone (PWA) : ouvrir le lien dans Chrome (Android) puis menu > « Installer l'application », ou dans Safari (iPhone) > Partager > « Sur l'écran d'accueil ».
+Hébergée sur un VPS personnel (voir `DEPLOIEMENT.md`). Installable sur téléphone (PWA) : ouvrir l'adresse dans Chrome (Android) puis menu > « Installer l'application », ou dans Safari (iPhone) > Partager > « Sur l'écran d'accueil ».
 
 ## Le projet
 
@@ -24,6 +22,7 @@ Sailinglish est une app web d'apprentissage du vocabulaire nautique anglais, pen
 - **Révision du jour** : session automatique avec les termes à revoir (SRS)
 
 ### Apprentissage
+- **Coach IA de prononciation** : un modèle audio (OpenRouter) écoute l'enregistrement et donne une note, ce qu'il a entendu et des conseils d'articulation en français ; fiches « Comment prononcer ? » (API, accent tonique, pièges pour francophone) via Ollama Cloud
 - **Prononciation** : écoute de chaque terme (voix UK ou US, lecture auto optionnelle, 2e clic = lecture lente)
 - **Spaced Repetition (SM-2)** : intervalles croissants pour les termes maîtrisés, révision rapprochée pour les erreurs
 - **Confusers** : les distracteurs du quiz sont choisis parmi les termes proches (Bow/Stern, Luff/Leech/Foot, Tacking/Jibing...) pour un apprentissage plus exigeant
@@ -46,11 +45,12 @@ Sailinglish est une app web d'apprentissage du vocabulaire nautique anglais, pen
 
 ## Stack technique
 
-- **Frontend** : HTML + CSS + vanilla JS (pas de framework)
+- **Frontend** : HTML + CSS + vanilla JS sans build, dans `public/` (`js/` découpé par thème : données, stockage, voix, coach IA, tableau de bord, jeu)
 - **Backend** : `server.js` (Express) sert la PWA et synchronise la progression sur disque (optionnel, jeton `SYNC_TOKEN`). Déploiement VPS : voir `DEPLOIEMENT.md`
 - **Persistence** : `localStorage` du navigateur (hors ligne), synchro serveur avec fusion (`progress-merge.js`), export/import JSON
 - **Hors ligne** : service worker (`sw.js`) + `manifest.webmanifest`
-- **Audio** : Web Speech API (synthèse + reconnaissance vocale)
+- **Audio** : Web Speech API (synthèse + reconnaissance vocale), MediaRecorder + conversion WAV 16 kHz pour le coach IA
+- **IA** : `lib/ai.js` côté serveur (OpenRouter pour l'audio, Ollama Cloud pour le texte)
 - **Graphiques** : Canvas HTML5 natif
 - **Déploiement** : VPS (recommandé, avec synchro) ou GitHub Pages (sans synchro)
 
@@ -58,7 +58,8 @@ Sailinglish est une app web d'apprentissage du vocabulaire nautique anglais, pen
 
 ```bash
 npm install
-SYNC_TOKEN=dev npm start   # sans SYNC_TOKEN : pas de synchro
+SYNC_TOKEN=dev npm start   # sans SYNC_TOKEN : ni synchro ni IA
+# IA : ajouter OPENROUTER_API_KEY=... et/ou OLLAMA_API_KEY=...
 # -> http://localhost:3000
 ```
 

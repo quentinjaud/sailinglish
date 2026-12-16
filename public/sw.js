@@ -1,13 +1,20 @@
 // Service worker Sailin'glish : cache des fichiers pour l'usage hors ligne.
-// Incrémenter CACHE_VERSION à chaque modification des fichiers de l'appli.
-const CACHE_VERSION = 'sailinglish-v2';
+// Stratégie réseau d'abord : les mises à jour arrivent sans changer CACHE_VERSION.
+// L'incrémenter seulement pour purger l'ancien cache (fichiers renommés ou supprimés).
+const CACHE_VERSION = 'sailinglish-v3';
 const FONT_CACHE = 'sailinglish-fonts';
 const APP_SHELL = [
   './',
   'index.html',
   'style.css',
-  'app.js',
-  'progress-merge.js',
+  'js/utils.js',
+  'js/data.js',
+  'js/progress-merge.js',
+  'js/storage.js',
+  'js/speech.js',
+  'js/coach.js',
+  'js/dashboard.js',
+  'js/app.js',
   'manifest.webmanifest',
   'logo-sailinglish.png',
   'favicon.ico',
@@ -53,7 +60,8 @@ self.addEventListener('fetch', (event) => {
   // Fichiers de l'appli : réseau d'abord (mises à jour immédiates), cache si hors ligne
   event.respondWith(
     fetch(req).then((res) => {
-      if (res.ok) {
+      // Ne jamais mettre en cache une réponse redirigée (ex. page de connexion d'un proxy)
+      if (res.ok && !res.redirected) {
         const copy = res.clone();
         caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy));
       }
