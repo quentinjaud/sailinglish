@@ -63,6 +63,17 @@ SYNC_TOKEN=dev npm start   # sans SYNC_TOKEN : ni synchro ni IA
 # -> http://localhost:3000
 ```
 
+## Audios de prononciation
+
+Les audios précâblés (voix neurales `en-GB-SoniaNeural` et `en-US-GuyNeural`) sont dans `public/audio/<accent>/` et nommés par un hash du texte parlé. Pour les régénérer après modification de `data.js` :
+
+```bash
+node scripts/generate-audio.mjs            # génère les fichiers manquants
+node scripts/generate-audio.mjs --force    # tout régénérer
+```
+
+Le script nécessite `edge-tts` dans le PATH. L'appli utilise ces mp3 en priorité et ne retombe sur la synthèse du navigateur que si un fichier manque.
+
 ## Licence
 
 Projet personnel.

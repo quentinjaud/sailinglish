@@ -31,17 +31,22 @@ function toSpeechText(en) {
   return withoutParens(en).split(' / ').map(s => s.trim()).join('. ');
 }
 
-// manual: clic volontaire ; un 2e clic sur le même texte en moins de 4 s lit plus lentement
-function speak(text, opts = {}) {
-  if (!ttsSupported || !text) return;
-  let slow = !!opts.slow;
-  if (opts.manual) {
-    const now = Date.now();
-    if (lastManualSpeak.text === text && now - lastManualSpeak.time < 4000) slow = true;
-    lastManualSpeak = { text: slow ? null : text, time: now };
+// Clé du fichier audio précâblé (FNV-1a 32 bits sur UTF-8, identique à scripts/generate-audio.mjs)
+function audioKey(text) {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(text)) {
+    h ^= b;
+    h = Math.imul(h, 0x01000193) >>> 0;
   }
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(toSpeechText(text));
+  return h.toString(16).padStart(8, '0');
+}
+
+let currentAudio = null;
+
+// Synthèse du navigateur : seulement en secours si le mp3 précâblé est absent
+function speakFallback(spoken, slow) {
+  if (!ttsSupported) return;
+  const u = new SpeechSynthesisUtterance(spoken);
   u.lang = voicePrefs.accent;
   const voice = pickVoice(voicePrefs.accent);
   if (voice) u.voice = voice;
@@ -50,12 +55,36 @@ function speak(text, opts = {}) {
   setTimeout(() => speechSynthesis.speak(u), 50);
 }
 
+// manual: clic volontaire ; un 2e clic sur le même texte en moins de 4 s lit plus lentement
+function speak(text, opts = {}) {
+  if (!text) return;
+  let slow = !!opts.slow;
+  if (opts.manual) {
+    const now = Date.now();
+    if (lastManualSpeak.text === text && now - lastManualSpeak.time < 4000) slow = true;
+    lastManualSpeak = { text: slow ? null : text, time: now };
+  }
+  if (ttsSupported) speechSynthesis.cancel();
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+
+  const spoken = toSpeechText(text);
+  if (!spoken) return;
+  const audio = new Audio(`audio/${voicePrefs.accent}/${audioKey(spoken)}.mp3`);
+  currentAudio = audio;
+  audio.playbackRate = slow ? 0.6 : 1;
+  audio.play().catch(() => {
+    if (currentAudio === audio) currentAudio = null;
+    speakFallback(spoken, slow);
+  });
+}
+
 function autoSpeak(text) {
   if (voicePrefs.auto) speak(text);
 }
 
 function stopAudio() {
   if (ttsSupported) speechSynthesis.cancel();
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
   stopRecognition();
 }
 
@@ -76,7 +105,8 @@ function toggleAutoSpeak() {
 }
 
 function renderVoicePrefs() {
-  $('voiceSection').classList.toggle('hidden', !ttsSupported);
+  // Les audios précâblés marchent sans synthèse du navigateur : la section reste visible
+  $('voiceSection').classList.remove('hidden');
   document.querySelectorAll('[data-accent]').forEach(b => b.classList.toggle('active', b.dataset.accent === voicePrefs.accent));
   const autoBtn = $('autoSpeakBtn');
   autoBtn.classList.toggle('active', voicePrefs.auto);
