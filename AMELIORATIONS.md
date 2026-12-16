@@ -27,7 +27,7 @@
 - [x] **Mode audio** : écouter la prononciation anglaise (synthèse vocale, accent UK/US, 2e clic = lent) dans tous les modes
 - [x] **Mode oral** : dire le terme anglais, vérifié par reconnaissance vocale (Chrome/Safari), 3 essais puis « écoute et répète »
 - [ ] **Oral sur les phrases** : prononcer les consignes complètes
-- [x] **Coach IA de prononciation** : analyse audio par un modèle (OpenRouter), fiches de prononciation (Ollama Cloud)
+- [x] **Coach IA de prononciation** : analyse audio et fiches de prononciation (OpenRouter)
 - [ ] **Coach IA en mode Oral sur les phrases** : enchaîner les consignes complètes à l'oral
 - [ ] **Suivi des sons difficiles** : agréger les erreurs relevées par l'IA (ex. « th », « h ») dans le tableau de bord
 - [ ] **Difficulté adaptative** : ajuster le nombre de distracteurs selon le niveau

@@ -22,7 +22,7 @@ Sailinglish est une app web d'apprentissage du vocabulaire nautique anglais, pen
 - **Révision du jour** : session automatique avec les termes à revoir (SRS)
 
 ### Apprentissage
-- **Coach IA de prononciation** : un modèle audio (OpenRouter) écoute l'enregistrement et donne une note, ce qu'il a entendu et des conseils d'articulation en français ; fiches « Comment prononcer ? » (API, accent tonique, pièges pour francophone) via Ollama Cloud
+- **Coach IA de prononciation** : un modèle audio (OpenRouter) écoute l'enregistrement et donne une note, ce qu'il a entendu et des conseils d'articulation en français ; fiches « Comment prononcer ? » (API, accent tonique, pièges pour francophone), le tout via OpenRouter
 - **Prononciation** : écoute de chaque terme (voix UK ou US, lecture auto optionnelle, 2e clic = lecture lente)
 - **Spaced Repetition (SM-2)** : intervalles croissants pour les termes maîtrisés, révision rapprochée pour les erreurs
 - **Confusers** : les distracteurs du quiz sont choisis parmi les termes proches (Bow/Stern, Luff/Leech/Foot, Tacking/Jibing...) pour un apprentissage plus exigeant
@@ -50,7 +50,7 @@ Sailinglish est une app web d'apprentissage du vocabulaire nautique anglais, pen
 - **Persistence** : `localStorage` du navigateur (hors ligne), synchro serveur avec fusion (`progress-merge.js`), export/import JSON
 - **Hors ligne** : service worker (`sw.js`) + `manifest.webmanifest`
 - **Audio** : Web Speech API (synthèse + reconnaissance vocale), MediaRecorder + conversion WAV 16 kHz pour le coach IA
-- **IA** : `lib/ai.js` côté serveur (OpenRouter pour l'audio, Ollama Cloud pour le texte)
+- **IA** : `lib/ai.js` côté serveur, 100 % OpenRouter
 - **Graphiques** : Canvas HTML5 natif
 - **Déploiement** : VPS (recommandé, avec synchro) ou GitHub Pages (sans synchro)
 
@@ -59,7 +59,7 @@ Sailinglish est une app web d'apprentissage du vocabulaire nautique anglais, pen
 ```bash
 npm install
 SYNC_TOKEN=dev npm start   # sans SYNC_TOKEN : ni synchro ni IA
-# IA : ajouter OPENROUTER_API_KEY=... et/ou OLLAMA_API_KEY=...
+# IA : ajouter OPENROUTER_API_KEY=...
 # -> http://localhost:3000
 ```
 

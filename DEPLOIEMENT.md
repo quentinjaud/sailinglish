@@ -5,13 +5,13 @@ Document de passation pour l'installation sur le VPS (Hetzner). L'appli est une 
 ## Architecture
 - `public/` : l'appli (PWA), seul dossier servi au navigateur.
 - `server.js` : sert `public/`, API de synchro (`/api/progress`) et du coach IA (`/api/ai/*`).
-- `lib/ai.js` : appels OpenRouter (analyse audio) et Ollama Cloud (fiches de prononciation). Les clés restent sur le serveur.
+- `lib/ai.js` : appels OpenRouter (analyse audio et fiches de prononciation). La clé reste sur le serveur.
 - `data/` : progressions, sauvegardes quotidiennes, cache des fiches (`pronunciation-tips.json`).
 
 ## Ce qu'il faut obtenir
 - L'appli accessible en **HTTPS** sur un sous-domaine (ex. `sailinglish.<domaine>`). HTTPS est obligatoire : sans lui, ni l'installation sur téléphone ni le micro (mode Oral) ne fonctionnent.
 - La synchro activée par un jeton secret (`SYNC_TOKEN`), qui protège aussi les routes IA.
-- Le coach IA activé avec les clés OpenRouter et Ollama Cloud (voir ci-dessous).
+- Le coach IA activé avec la clé OpenRouter (voir ci-dessous).
 - Le dossier `data/` sauvegardé avec le reste des sauvegardes du VPS.
 
 ## Choix de la méthode
@@ -31,7 +31,6 @@ cd sailinglish
 cat > .env <<EOT
 SYNC_TOKEN=$(openssl rand -hex 24)
 OPENROUTER_API_KEY=sk-or-...
-OLLAMA_API_KEY=...
 EOT
 # garder SYNC_TOKEN : il sera saisi dans l'appli (Tableau de bord > Synchro serveur)
 mkdir -p data && sudo chown 1000:1000 data          # le conteneur tourne en utilisateur node (uid 1000)
@@ -41,18 +40,17 @@ curl -s http://127.0.0.1:3000/api/health
 ```
 
 ## Coach IA de prononciation
+Fournisseur unique : **OpenRouter** (choisi car il documente l'envoi d'audio avec une consigne dans le chat ; côté Ollama, seule la transcription audio est documentée, pas l'analyse sur consigne, et rien n'indique qu'un modèle cloud accepte l'audio).
+
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `OPENROUTER_API_KEY` | Active l'analyse audio (« Analyse IA de ma prononciation ») | - |
-| `OPENROUTER_AUDIO_MODEL` | Modèle OpenRouter **acceptant l'audio en entrée** | `google/gemini-2.5-flash` |
-| `OPENROUTER_TEXT_MODEL` | Modèle texte de secours pour les fiches si pas d'Ollama | = modèle audio |
-| `OLLAMA_API_KEY` | Active les fiches « Comment prononcer ? » via Ollama Cloud | - |
-| `OLLAMA_MODEL` | Modèle Ollama Cloud | `gemma4:31b` |
+| `OPENROUTER_API_KEY` | Active le coach (analyse audio + fiches « Comment prononcer ? ») | - |
+| `OPENROUTER_AUDIO_MODEL` | Modèle **acceptant l'audio en entrée** | `google/gemini-2.5-flash` |
+| `OPENROUTER_TEXT_MODEL` | Modèle des fiches (texte) | = modèle audio |
 
 Points à vérifier au déploiement :
-- **Les deux modèles par défaut sont des suppositions** : vérifier sur openrouter.ai/models (filtre « audio input ») et dans la bibliothèque cloud d'Ollama qu'ils existent et ne sont pas retirés, sinon en choisir d'autres. Le modèle audio doit accepter un contenu `input_audio` au format `wav`.
-- Format d'appel OpenRouter utilisé : `POST /api/v1/chat/completions`, message `[{type:"text"}, {type:"input_audio", input_audio:{data:<base64>, format:"wav"}}]`.
-- Format Ollama Cloud : `POST https://ollama.com/api/chat`, `Authorization: Bearer <clé>`, `stream:false`. Les modèles cloud ne gèrent pas les sorties structurées : le serveur extrait le JSON de la réponse texte.
+- **Le modèle par défaut est une supposition** : vérifier sur openrouter.ai/models (filtre « audio input ») qu'il existe toujours, sinon en choisir un autre acceptant l'audio. Il doit accepter un contenu `input_audio` au format `wav`.
+- Format d'appel : `POST https://openrouter.ai/api/v1/chat/completions`, message `[{type:"text"}, {type:"input_audio", input_audio:{data:<base64>, format:"wav"}}]`. Le serveur extrait le JSON de la réponse texte (pas de dépendance aux sorties structurées).
 - Test rapide d'une fiche :
   ```bash
   curl -s -X POST http://127.0.0.1:3000/api/ai/tips -H "Authorization: Bearer $SYNC_TOKEN" \
