@@ -62,12 +62,14 @@ Points à vérifier au déploiement :
 
 ## Transcription du mode Oral (repli sans SpeechRecognition)
 
-Quand le navigateur n'expose pas la reconnaissance vocale (Firefox desktop), le mode Oral enregistre le mot dans le navigateur, l'envoie à `POST /api/stt` (jeton `SYNC_TOKEN` requis) et le serveur le transcrit via **Mistral Voxtral**.
+Quand le navigateur n'expose pas la reconnaissance vocale (Firefox desktop), le mode Oral enregistre le mot dans le navigateur, l'envoie à `POST /api/stt` (jeton `SYNC_TOKEN` requis) et le serveur le transcrit. Priorité à **OpenRouter** (modèle multimodal avec contexte vocabulaire nautique, plus fiable sur un accent français), repli **Mistral Voxtral** si pas de clé OpenRouter.
 
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `MISTRAL_API_KEY` | Active la transcription (bouton Parler visible dans le mode Oral) | - |
-| `MISTRAL_STT_MODEL` | Modèle de transcription | `voxtral-mini-latest` |
+| `OPENROUTER_API_KEY` | Active la transcription via OpenRouter (prioritaire) | - |
+| `OPENROUTER_STT_MODEL` | Modèle multimodal | `google/gemini-3.1-flash-lite` |
+| `MISTRAL_API_KEY` | Repli transcription Mistral | - |
+| `MISTRAL_STT_MODEL` | Modèle de transcription Mistral | `voxtral-mini-latest` |
 
 ## Reverse proxy
 Caddy (`/etc/caddy/Caddyfile`) :

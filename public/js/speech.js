@@ -329,11 +329,14 @@ function stopRecognition() {
 function stopOralRecording(cancel = false) {
   if (!oralRecorder) return;
   clearTimeout(oralRecorder.timer);
+  if (oralRecorder.cleanup) oralRecorder.cleanup();
   oralRecorder.cancelled = cancel;
   if (oralRecorder.recorder.state !== 'inactive') oralRecorder.recorder.stop();
 }
 
-// Repli sans SpeechRecognition (Firefox) : on enregistre le mot et le serveur le transcrit
+// Repli sans SpeechRecognition (Firefox) : on enregistre le mot et le serveur le transcrit.
+// Un seul clic : détection de voix (VAD simple) -> arrêt auto ~0,7 s après la fin du mot,
+// 4 s maxi. Un 2e clic arrête tout de suite.
 async function startOralRecording() {
   stopAudio();
   let stream;
@@ -355,7 +358,48 @@ async function startOralRecording() {
     setMicState(false);
     if (state && !state.cancelled && chunks.length) submitOralRecording(new Blob(chunks, { type: recorder.mimeType }));
   };
-  oralRecorder = { recorder, cancelled: false, timer: setTimeout(() => stopOralRecording(), ORAL_RECORD_MAX_MS) };
+
+  // VAD : niveau RMS via Web Audio ; coupe dès que la voix s'arrête
+  const VAD_RMS = 0.02;
+  const SILENCE_STOP_MS = 700;
+  let cleanup = null;
+  let vadActive = false, sawVoice = false, lastLoud = 0;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const audioCtx = new AC();
+    audioCtx.resume().catch(() => {});
+    const src = audioCtx.createMediaStreamSource(stream);
+    const analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    src.connect(analyser);
+    const buf = new Float32Array(analyser.fftSize);
+    const vadTimer = setInterval(() => {
+      if (!oralRecorder) return;
+      analyser.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      const rms = Math.sqrt(sum / buf.length);
+      const now = Date.now();
+      if (rms > VAD_RMS) { sawVoice = true; lastLoud = now; }
+      else if (sawVoice && now - lastLoud > SILENCE_STOP_MS) stopOralRecording();
+    }, 50);
+    vadActive = true;
+    cleanup = () => { clearInterval(vadTimer); audioCtx.close().catch(() => {}); };
+  } catch { /* pas de VAD : arrêt manuel ou au bout des 4 s */ }
+
+  oralRecorder = {
+    recorder, cancelled: false, cleanup,
+    timer: setTimeout(() => {
+      if (vadActive && !sawVoice) {
+        stopOralRecording(true);
+        const feedback = $('oralFeedback');
+        feedback.className = 'write-feedback wrong';
+        feedback.textContent = 'Rien entendu, réessaie en parlant plus près du micro.';
+      } else {
+        stopOralRecording();
+      }
+    }, ORAL_RECORD_MAX_MS),
+  };
   recorder.start();
   setMicState(true);
   const feedback = $('oralFeedback');
@@ -369,7 +413,7 @@ async function submitOralRecording(blob) {
   const feedback = $('oralFeedback');
   const heardEl = $('oralHeard');
   feedback.className = 'write-feedback almost';
-  feedback.textContent = 'Transcription…';
+  feedback.textContent = 'Analyse…';
   try {
     const wav = await blobToWav(blob);
     const res = await apiFetch('stt', { method: 'POST', body: { audio: await blobToBase64(wav) } });
@@ -380,10 +424,9 @@ async function submitOralRecording(blob) {
       feedback.textContent = 'Rien entendu, réessaie en parlant plus près du micro.';
       return;
     }
-    heardEl.textContent = `Entendu : « ${text} »`;
-    heardEl.classList.remove('hidden');
+    heardEl.classList.add('hidden');
     feedback.className = 'write-feedback hidden';
-    handleOralResult([text]);
+    handleOralResult([text], true);
   } catch (err) {
     if (currentData[currentIndex] !== item) return;
     feedback.className = 'write-feedback wrong';
@@ -453,7 +496,7 @@ function toggleListening() {
   }
 }
 
-function handleOralResult(transcripts) {
+function handleOralResult(transcripts, inlineHeard = false) {
   const item = currentData[currentIndex];
   const rank = { correct: 2, almost: 1, wrong: 0 };
   let best = { status: 'wrong' };
@@ -464,8 +507,15 @@ function handleOralResult(transcripts) {
   }
 
   const heardEl = $('oralHeard');
-  heardEl.classList.remove('hidden');
-  heardEl.textContent = `Entendu : « ${bestTranscript} »`;
+  if (inlineHeard) {
+    heardEl.classList.add('hidden');
+  } else {
+    heardEl.classList.remove('hidden');
+    heardEl.textContent = `Entendu : « ${bestTranscript} »`;
+  }
+  // En mode repli (pas de transcription en direct), le mot entendu est intégré au verdict
+  const shownHeard = bestTranscript ? bestTranscript.charAt(0).toUpperCase() + bestTranscript.slice(1) : '';
+  const prefix = inlineHeard ? `« ${shownHeard} » — ` : '';
   const feedback = $('oralFeedback');
   const card = $('oralQuestionCard');
 
@@ -473,14 +523,14 @@ function handleOralResult(transcripts) {
     oralSucceeded = true;
     if (oralRepeatMode) {
       feedback.className = 'write-feedback correct';
-      feedback.textContent = 'Bien répété !';
+      feedback.textContent = `${prefix}Bien répété !`;
     } else {
       scoreOral(true);
       revealOralAnswer();
       feedback.className = `write-feedback ${best.status}`;
       feedback.textContent = best.status === 'correct'
-        ? (oralTries === 0 ? 'Parfait, compris du premier coup !' : 'Compris !')
-        : `Compris, mais de justesse : compare avec le modèle (« ${best.accepted} »).`;
+        ? `${prefix}${oralTries === 0 ? 'Parfait, compris du premier coup !' : 'Compris !'}`
+        : `${prefix}Compris, mais de justesse : compare avec le modèle (« ${best.accepted} »).`;
       $('oralSkipBtn').classList.add('hidden');
       spawnConfetti(card);
       autoSpeak(item.en);
@@ -494,16 +544,16 @@ function handleOralResult(transcripts) {
 
   if (oralRepeatMode) {
     feedback.className = 'write-feedback wrong';
-    feedback.textContent = 'Pas encore reconnu. Réécoute (2 clics = plus lent) et réessaie.';
+    feedback.textContent = `${prefix}Pas encore reconnu. Réécoute (2 clics = plus lent) et réessaie.`;
   } else if (oralTries >= ORAL_MAX_TRIES) {
     enterRepeatMode();
     const fb = $('oralFeedback');
     fb.className = 'write-feedback wrong';
-    fb.textContent = `Pas reconnu après ${ORAL_MAX_TRIES} essais. Écoute le modèle et répète.`;
+    fb.textContent = `${prefix}Pas reconnu après ${ORAL_MAX_TRIES} essais. Écoute le modèle et répète.`;
     autoSpeak(item.en);
   } else {
     feedback.className = 'write-feedback wrong';
-    feedback.textContent = `Pas reconnu (essai ${oralTries}/${ORAL_MAX_TRIES}). Réessaie.`;
+    feedback.textContent = `${prefix}Pas reconnu (essai ${oralTries}/${ORAL_MAX_TRIES}). Réessaie.`;
   }
   setMicState(false);
 }

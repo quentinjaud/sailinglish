@@ -204,8 +204,9 @@ async function analyseRecording(panel, item, blob) {
   setCoachStatus(panel, 'Analyse en cours…');
   try {
     const wav = await blobToWav(blob);
+    // Relecture « Ma voix » : l'enregistrement d'origine (Opus/WebM pleine bande), pas le WAV 16 kHz mono
     if (coachRecordingUrl) URL.revokeObjectURL(coachRecordingUrl);
-    coachRecordingUrl = URL.createObjectURL(wav);
+    coachRecordingUrl = URL.createObjectURL(blob);
     const result = await apiFetch('ai/assess', {
       method: 'POST',
       body: { target: withoutParens(item.en), fr: item.fr, accent: voicePrefs.accent, audio: await blobToBase64(wav) },
