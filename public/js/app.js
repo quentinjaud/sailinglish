@@ -452,6 +452,14 @@ function checkWriteAnswer(userInput, correctEn, item) {
     if (dist <= maxDist) return { status: 'almost', accepted: alt };
   }
 
+  // Pass 2b: même forme grammaticale (« to tack » == « tacking », « reef » == « reefing »)
+  const userStem = stemAnswer(userInput);
+  if (userStem) {
+    for (const alt of alternatives) {
+      if (userStem === stemAnswer(alt)) return { status: 'correct', accepted: alt };
+    }
+  }
+
   // Pass 3: keywords check (phrases with keywords field)
   if (item && item.keywords) {
     const userCompact = userNorm.replace(/\s+/g, '');

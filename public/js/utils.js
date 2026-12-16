@@ -41,6 +41,28 @@ function normalizeAnswer(str) {
     .replace(/\s+/g, ' ');
 }
 
+// Forme canonique approximative : « to tack » == « tacking », « reef » == « reefing ».
+// Accepte les variantes infinitif / gérond / pluriel d'une traduction.
+function stemAnswer(str) {
+  return normalizeAnswer(str)
+    .replace(/^to\s+/, '')
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .split(/\s+/).filter(Boolean)
+    .map(w => {
+      if (w.length > 4 && w.endsWith('ing')) {
+        let s = w.slice(0, -3);
+        if (s.length > 2 && /([b-df-hj-np-tv-z])\1$/.test(s)) s = s.slice(0, -1); // running -> run
+        return s;
+      }
+      if (w.length > 3 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
+      if (w.length > 3 && w.endsWith('ed')) return w.slice(0, -2);
+      if (w.length > 2 && w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
+      return w;
+    })
+    .map(w => (w.length > 3 && w.endsWith('e') ? w.slice(0, -1) : w))
+    .join(' ');
+}
+
 // Distance d'édition, deux lignes seulement en mémoire
 function levenshtein(a, b) {
   if (a === b) return 0;
