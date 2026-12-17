@@ -14,6 +14,7 @@ const APP_SHELL = [
   'js/speech.js',
   'js/coach.js',
   'js/dashboard.js',
+  'js/lexicon.js',
   'js/app.js',
   'manifest.webmanifest',
   'logo-sailinglish.png',

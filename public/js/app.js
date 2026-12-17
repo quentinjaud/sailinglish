@@ -4,6 +4,7 @@ let selectedMode = null;   // choix dans le menu
 let selectedCat = null;
 let gameMode = null;       // partie en cours (peut différer du menu : révision du jour)
 let gameCat = null;
+let lastGame = null;       // { mode, cat } de la dernière partie, pour « Rejouer »
 let currentData = [];
 let currentIndex = 0;
 let goodCount = 0;
@@ -107,6 +108,7 @@ const MODE_AREAS = { quiz: 'quizArea', flashcard: 'flashcardArea', match: 'match
 function launchGame(items, mode, cat) {
   gameMode = mode;
   gameCat = cat;
+  lastGame = { mode, cat };
   currentData = items;
   currentIndex = 0;
   goodCount = 0;
@@ -185,6 +187,9 @@ function showQuestion() {
 
   $('nextBtn').classList.add('hidden');
   $('quizAudioHint').classList.add('hidden');
+  const explain = $('quizExplain');
+  explain.className = 'quiz-explain hidden';
+  explain.textContent = '';
 }
 
 function answerQuiz(btn, selected, correct) {
@@ -193,10 +198,13 @@ function answerQuiz(btn, selected, correct) {
 
   const item = currentData[currentIndex];
   const isCorrect = selected === correct;
+  const explain = $('quizExplain');
   if (isCorrect) {
     goodCount++;
     btn.classList.add('correct');
     spawnConfetti(btn);
+    explain.textContent = `Bonne réponse : ${correct}`;
+    explain.className = 'quiz-explain correct';
   } else {
     badCount++;
     btn.classList.add('wrong');
@@ -206,6 +214,11 @@ function answerQuiz(btn, selected, correct) {
     document.querySelectorAll('.option-btn').forEach(b => {
       if (b.textContent === correct) b.classList.add('correct');
     });
+    const wrongItem = DATA.find(d => d.en === selected);
+    explain.textContent = wrongItem
+      ? `« ${selected} » = ${wrongItem.fr}. La bonne réponse était « ${correct} ».`
+      : `La bonne réponse était « ${correct} ».`;
+    explain.className = 'quiz-explain wrong';
   }
   recordAnswer(item.fr, isCorrect);
 
@@ -221,6 +234,23 @@ function answerQuiz(btn, selected, correct) {
 
 function nextQuestion() {
   showQuestion();
+}
+
+// Rejouer depuis l'écran de fin : relance la même config que la partie terminée
+function replayLastGame() {
+  if (!lastGame) return backToMenu();
+  if (lastGame.cat === 'review') return startDailyReview();
+  selectMode(lastGame.mode);
+  selectCategory(lastGame.cat);
+  startGame();
+}
+
+// CTA du tableau de bord quand aucune donnée : première session quiz sur tout le vocabulaire
+function startFirstQuiz() {
+  closeDashboard();
+  selectMode('quiz');
+  selectCategory('all');
+  startGame();
 }
 
 // ===================== FLASHCARD =====================
@@ -334,7 +364,7 @@ function startMatchRound() {
   });
 
   $('matchInfo').textContent =
-    `Associe les paires · ${start + 1}–${Math.min(start + MATCH_SIZE, currentData.length)} sur ${currentData.length}`;
+    `Paires ${start + 1} à ${Math.min(start + MATCH_SIZE, currentData.length)} sur ${currentData.length}`;
 }
 
 function selectMatchFr(card) {
@@ -624,6 +654,7 @@ function handleWriteKeys(e) {
 
 // ===================== CONFETTI =====================
 function spawnConfetti(anchorEl) {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const rect = anchorEl.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;

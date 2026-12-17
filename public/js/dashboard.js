@@ -37,8 +37,12 @@ function renderDashboard() {
   $('srsLearning').textContent = learning;
   $('srsKnown').textContent = known;
 
+  const hasData = Object.keys(progressCache.terms).length > 0 || progressCache.sessions.length > 0;
+  $('dashEmpty').classList.toggle('hidden', hasData);
+
   const theme = chartTheme();
-  drawRadarChart(theme);
+  renderPronunciation();
+  renderMasteryBars();
   drawHeatmap();
   drawProgressCurve(theme);
   renderSessionList();
@@ -89,52 +93,76 @@ function setupCanvas(canvas) {
   return { ctx, W: w, H: h };
 }
 
-// ===================== RADAR =====================
-function drawRadarChart(theme) {
-  const { ctx, W, H } = setupCanvas($('radarCanvas'));
-  const cx = W / 2, cy = H / 2;
-  const R = Math.min(cx, cy) - 58; // marge pour les libellés
-  const cats = Object.keys(CATEGORIES).filter(k => k !== 'all');
-  const step = (2 * Math.PI) / cats.length;
-  const angle = i => -Math.PI / 2 + i * step;
-  const point = (i, r) => [cx + r * Math.cos(angle(i)), cy + r * Math.sin(angle(i))];
-
-  ctx.strokeStyle = theme.grid;
-  ctx.lineWidth = 1;
-  [0.25, 0.5, 0.75, 1].forEach(frac => {
-    ctx.beginPath();
-    ctx.arc(cx, cy, R * frac, 0, 2 * Math.PI);
-    ctx.stroke();
+// ===================== MAÎTRISE PAR CATÉGORIE (barres) =====================
+function renderMasteryBars() {
+  const cats = Object.keys(CATEGORIES).filter(k => k !== 'all')
+    .map(key => ({ key, label: CATEGORIES[key].label, pct: getMastery(key, DATA) }))
+    .sort((a, b) => b.pct - a.pct);
+  const wrap = $('masteryBars');
+  wrap.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  cats.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'mbar-row';
+    const label = document.createElement('span');
+    label.className = 'mbar-label';
+    label.textContent = c.label;
+    label.title = c.label;
+    const track = document.createElement('div');
+    track.className = 'mbar-track';
+    const fill = document.createElement('div');
+    fill.className = 'mbar-fill';
+    fill.style.width = `${c.pct}%`;
+    track.appendChild(fill);
+    const pct = document.createElement('span');
+    pct.className = 'mbar-pct';
+    pct.textContent = `${c.pct} %`;
+    row.append(label, track, pct);
+    frag.appendChild(row);
   });
+  wrap.appendChild(frag);
+}
 
-  ctx.fillStyle = theme.muted;
-  ctx.font = `11px ${theme.font}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  cats.forEach((cat, i) => {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(...point(i, R));
-    ctx.stroke();
-    ctx.fillText(CATEGORIES[cat].short || CATEGORIES[cat].label, ...point(i, R + 22));
+// ===================== PRONONCIATION (coach IA) =====================
+function renderPronunciation() {
+  const el = $('pronunciationStats');
+  const pron = progressCache.pronunciation || {};
+  const entries = Object.entries(pron).filter(([, v]) => v && v.attempts);
+  if (entries.length === 0) {
+    el.innerHTML = '<p class="session-empty">Aucune analyse de prononciation pour l\'instant. Le coach IA enregistre une note après chaque analyse.</p>';
+    return;
+  }
+  const byEn = new Map(DATA.map(d => [d.en, d.fr]));
+  const rows = entries
+    .map(([en, v]) => ({ en, fr: byEn.get(en) || '', best: v.best || 0, attempts: v.attempts || 0 }))
+    .sort((a, b) => a.best - b.best || b.attempts - a.attempts);
+
+  const wrap = document.createElement('div');
+  const count = document.createElement('p');
+  count.className = 'pron-count';
+  count.textContent = `${rows.length} mot${rows.length > 1 ? 's' : ''} analysé${rows.length > 1 ? 's' : ''} · ${rows.length > 5 ? 'les 5 plus faibles' : 'du plus faible au mieux noté'}`;
+  wrap.appendChild(count);
+
+  const list = document.createElement('div');
+  list.className = 'session-list';
+  rows.slice(0, 5).forEach(r => {
+    const item = document.createElement('div');
+    item.className = 'session-item';
+    const left = document.createElement('div');
+    const title = document.createElement('div');
+    title.textContent = r.en;
+    const meta = document.createElement('div');
+    meta.className = 'session-meta';
+    meta.textContent = `${r.fr || ''}${r.attempts > 1 ? ` · ${r.attempts} essais` : ''}`;
+    left.append(title, meta);
+    const score = document.createElement('div');
+    score.className = `session-score ${r.best >= 80 ? 'good' : r.best >= 60 ? 'mid' : 'bad'}`;
+    score.textContent = String(r.best);
+    item.append(left, score);
+    list.appendChild(item);
   });
-
-  const pts = cats.map((cat, i) => point(i, R * getMastery(cat) / 100));
-  ctx.beginPath();
-  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.closePath();
-  ctx.fillStyle = withAlpha(theme.accent, 0.2);
-  ctx.strokeStyle = theme.accent;
-  ctx.lineWidth = 2;
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = theme.accent;
-  pts.forEach(([x, y]) => {
-    ctx.beginPath();
-    ctx.arc(x, y, 3, 0, 2 * Math.PI);
-    ctx.fill();
-  });
+  wrap.appendChild(list);
+  el.replaceChildren(wrap);
 }
 
 // ===================== HEATMAP (12 semaines) =====================

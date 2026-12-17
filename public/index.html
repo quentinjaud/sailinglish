@@ -59,7 +59,7 @@
         <button class="btn" data-accent="en-GB" onclick="setAccent('en-GB')">Britannique</button>
         <button class="btn" data-accent="en-US" onclick="setAccent('en-US')">Américaine</button>
         <button class="btn" id="autoSpeakBtn" onclick="toggleAutoSpeak()">Lecture auto</button>
-        <button class="btn btn-icon" onclick="speak('Ready about! Helm is a-lee!', { manual: true })" title="Tester la voix">&#128266;</button>
+        <button class="btn btn-icon" onclick="speak('Ready about! Helm is a-lee!', { manual: true })" title="Tester la voix" aria-label="Tester la voix anglaise">&#128266;</button>
       </div>
     </div>
     <div class="menu-section">
@@ -76,6 +76,7 @@
     </button>
     <p class="daily-review-msg hidden" id="dailyReviewMsg">Rien à revoir aujourd'hui !</p>
     <button class="btn-dashboard" onclick="showDashboard()">Tableau de bord</button>
+    <button class="btn-dashboard" onclick="showLexicon()">Lexique</button>
   </div>
 
   <!-- DASHBOARD -->
@@ -83,6 +84,11 @@
     <div class="dash-header">
       <h2>Tableau de bord</h2>
       <button class="dash-back" onclick="closeDashboard()">← Retour</button>
+    </div>
+
+    <div class="dash-empty hidden" id="dashEmpty">
+      <p>Pas encore de session. Lance une première série pour voir tes statistiques.</p>
+      <button class="btn-start" onclick="startFirstQuiz()">Première session</button>
     </div>
 
     <div class="dash-stats">
@@ -119,10 +125,13 @@
     </div>
 
     <div class="dash-section">
+      <h3>Prononciation (coach IA)</h3>
+      <div id="pronunciationStats"></div>
+    </div>
+
+    <div class="dash-section">
       <h3>Maîtrise par catégorie</h3>
-      <div class="radar-container">
-        <canvas id="radarCanvas" width="300" height="300"></canvas>
-      </div>
+      <div class="mastery-bars" id="masteryBars"></div>
     </div>
 
     <div class="dash-section">
@@ -161,7 +170,7 @@
         <button class="speak-btn-wide" onclick="document.getElementById('importFile').click()">Importer</button>
         <input type="file" id="importFile" accept="application/json,.json" class="hidden" onchange="importProgress(event)">
       </div>
-      <p class="backup-msg hidden" id="backupMsg"></p>
+      <p class="backup-msg hidden" id="backupMsg" role="status" aria-live="polite"></p>
     </div>
 
     <div class="dash-section hidden" id="syncSection">
@@ -171,22 +180,34 @@
         <input type="password" id="syncToken" class="write-input" placeholder="Jeton du serveur" autocomplete="off">
         <button class="write-submit-btn" onclick="saveSyncToken()">OK</button>
       </div>
-      <p class="backup-msg" id="syncStatus"></p>
+      <p class="backup-msg" id="syncStatus" role="status" aria-live="polite"></p>
     </div>
 
     <div class="dash-section notes-section">
       <h3>Notes perso</h3>
       <div class="notes-wrapper">
         <textarea class="notes-area" id="userNotes" placeholder="Idées de dev, mots à retenir, expressions utiles…" spellcheck="false"></textarea>
-        <button class="notes-save-btn" id="notesSaveBtn" onclick="saveNotes()" title="Enregistrer">&#10003;</button>
+        <button class="notes-save-btn" id="notesSaveBtn" onclick="saveNotes()" title="Enregistrer" aria-label="Enregistrer les notes">&#10003;</button>
       </div>
     </div>
+  </div>
+
+  <!-- LEXIQUE -->
+  <div id="lexicon" class="lexicon hidden">
+    <div class="dash-header">
+      <h2>Lexique</h2>
+      <button class="dash-back" onclick="closeLexicon()">← Retour</button>
+    </div>
+    <input type="search" id="lexSearch" class="write-input lex-search" placeholder="Rechercher en français ou en anglais…" aria-label="Rechercher dans le lexique" autocomplete="off" spellcheck="false">
+    <div class="cat-chips" id="lexCats"></div>
+    <p class="lex-count" id="lexCount" role="status" aria-live="polite"></p>
+    <div class="lex-list" id="lexList"></div>
   </div>
 
   <!-- GAME -->
   <div id="game" class="hidden">
     <div class="score-bar">
-      <button class="back-btn" onclick="backToMenu()" title="Retour au menu">&#x2190;</button>
+      <button class="back-btn" onclick="backToMenu()" title="Retour au menu" aria-label="Retour au menu">&#x2190;</button>
       <div class="score">
         <span class="good" id="goodScore">0</span>
         <span class="bad" id="badScore">0</span>
@@ -202,6 +223,7 @@
         <div class="question-hint hidden" id="questionHint"></div>
       </div>
       <div class="options" id="optionsGrid"></div>
+      <div class="quiz-explain hidden" id="quizExplain" role="status" aria-live="polite"></div>
       <p class="audio-hint hidden" id="quizAudioHint">Touche une réponse pour l'écouter (2 fois = plus lent)</p>
       <button class="next-btn hidden" id="nextBtn" onclick="nextQuestion()">Question suivante</button>
     </div>
@@ -217,7 +239,7 @@
           <div class="card-face card-back">
             <div class="label">English</div>
             <div class="term" id="cardBack"></div>
-            <button class="speak-btn" onclick="event.stopPropagation(); speakCurrentCard()" title="Écouter">&#128266;</button>
+            <button class="speak-btn" onclick="event.stopPropagation(); speakCurrentCard()" title="Écouter" aria-label="Écouter la prononciation">&#128266;</button>
             <div class="hint hidden" id="cardHint"></div>
           </div>
         </div>
@@ -234,6 +256,8 @@
     <div id="matchArea" class="match-area hidden">
       <p class="match-round-info" id="matchInfo"></p>
       <div class="match-grid">
+        <div class="match-col-head">Français</div>
+        <div class="match-col-head">English</div>
         <div class="match-col" id="matchColFr"></div>
         <div class="match-col" id="matchColEn"></div>
       </div>
@@ -250,7 +274,7 @@
         <input type="text" id="writeInput" class="write-input" placeholder="Tape la traduction..." autocomplete="off" spellcheck="false">
         <button class="write-submit-btn" id="writeSubmitBtn" onclick="submitWriteAnswer()">OK</button>
       </div>
-      <div class="write-feedback hidden" id="writeFeedback"></div>
+      <div class="write-feedback hidden" id="writeFeedback" role="status" aria-live="polite"></div>
       <button class="speak-btn-wide hidden" id="writeSpeakBtn" onclick="speakWriteAnswer()">&#128266; Écouter la réponse</button>
       <button class="next-btn hidden" id="writeNextBtn" onclick="nextWriteQuestion()">Suivante</button>
       <p class="progress-text" id="writeProgress"></p>
@@ -267,7 +291,7 @@
       <p class="audio-hint hidden" id="oralUnsupported">Reconnaissance vocale indisponible : ajouter le jeton de synchronisation (Tableau de bord &gt; Synchro serveur) ou utiliser Chrome/Safari. Mode auto-évaluation : dis le terme à voix haute, puis écoute la réponse.</p>
       <button class="mic-btn" id="micBtn" onclick="toggleListening()">&#127908; <span id="micLabel">Parler</span></button>
       <div class="oral-heard hidden" id="oralHeard"></div>
-      <div class="write-feedback hidden" id="oralFeedback"></div>
+      <div class="write-feedback hidden" id="oralFeedback" role="status" aria-live="polite"></div>
       <div class="oral-actions" id="oralActions">
         <button class="speak-btn-wide" id="oralListenBtn" onclick="oralListen()">&#128266; Écouter la réponse</button>
         <button class="speak-btn-wide" id="oralSkipBtn" onclick="oralGiveUp()">Je ne sais pas</button>
@@ -285,7 +309,8 @@
   <div id="endScreen" class="end-screen hidden">
     <h2>Session terminée !</h2>
     <div class="stats" id="endStats"></div>
-    <button class="btn-start" onclick="backToMenu()">Rejouer</button>
+    <button class="btn-start" onclick="replayLastGame()">Rejouer</button>
+    <button class="btn-dashboard" onclick="backToMenu()">Retour au menu</button>
   </div>
 </div>
 
@@ -296,6 +321,7 @@
 <script src="js/speech.js"></script>
 <script src="js/coach.js"></script>
 <script src="js/dashboard.js"></script>
+<script src="js/lexicon.js"></script>
 <script src="js/app.js"></script>
 
 </body>

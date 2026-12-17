@@ -3,10 +3,11 @@
   --bg-card: #ffffff;
   --bg-hover: #f0ede5;
   --text: #2d2a26;
-  --text-muted: #8a8279;
-  --sunflower: #d4a373;
-  --sunflower-dark: #b8864f;
-  --green: #6a994e;
+  --text-muted: #6b5e50;
+  --accent-text: #8a5a2b;   /* ocre foncé pour texte sur fond clair (5,5:1) */
+  --sunflower: #d4a373;     /* ocre décoratif : barres, heatmap, bordures */
+  --sunflower-dark: #7a4a1e; /* fonds de boutons (7:1 avec le texte crème) */
+  --green: #4f7a38;
   --red: #bc4749;
 }
 
@@ -39,7 +40,7 @@ header {
 
 header h1 {
   font-size: 2.2rem;
-  color: var(--sunflower);
+  color: var(--accent-text);
   font-weight: 700;
   letter-spacing: 3px;
   font-variant: small-caps;
@@ -96,7 +97,7 @@ header p {
 }
 
 .btn:hover { background: var(--bg-hover); }
-.btn.active { background: var(--sunflower); color: var(--bg); font-weight: 700; }
+.btn.active { background: var(--sunflower-dark); color: var(--bg); font-weight: 700; }
 
 .cat-chips {
   display: flex;
@@ -115,7 +116,7 @@ header p {
 .btn-start {
   margin-top: 1.5rem;
   padding: 1rem;
-  background: var(--sunflower);
+  background: var(--sunflower-dark);
   color: var(--bg);
   border: none;
   border-radius: 10px;
@@ -127,8 +128,8 @@ header p {
   width: 100%;
 }
 
-.btn-start:hover { background: var(--sunflower-dark); }
-.btn-start:disabled { opacity: 0.3; cursor: not-allowed; }
+.btn-start:hover { background: #633c17; }
+.btn-start:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* --- Mastery bar on menu --- */
 .mastery-bar {
@@ -227,7 +228,7 @@ header p {
 
 .question-hint {
   font-size: 0.85rem;
-  color: var(--sunflower);
+  color: var(--accent-text);
   margin-top: 0.5rem;
   font-style: italic;
 }
@@ -270,6 +271,9 @@ header p {
   100% { box-shadow: 0 0 0 0 rgba(107,191,89,0); }
 }
 
+.option-btn.correct::before { content: '✓ '; font-weight: 700; }
+.option-btn.wrong::before { content: '✗ '; font-weight: 700; }
+
 .option-btn.wrong {
   background: rgba(224,90,79,0.2);
   color: var(--red);
@@ -280,8 +284,8 @@ header p {
 
 .next-btn {
   padding: 0.9rem;
-  background: var(--bg-card);
-  color: var(--sunflower);
+  background: var(--sunflower-dark);
+  color: var(--bg);
   border: none;
   border-radius: 10px;
   font-family: inherit;
@@ -291,7 +295,7 @@ header p {
   transition: background 0.2s;
 }
 
-.next-btn:hover { background: var(--bg-hover); }
+.next-btn:hover { background: #633c17; }
 
 /* --- Flashcard --- */
 .flashcard-area {
@@ -356,7 +360,7 @@ header p {
 }
 
 .card-back .term {
-  color: var(--sunflower);
+  color: var(--accent-text);
 }
 
 .card-face .hint {
@@ -520,7 +524,7 @@ header p {
 
 .write-submit-btn {
   padding: 0.9rem 1.5rem;
-  background: var(--sunflower);
+  background: var(--sunflower-dark);
   color: var(--bg);
   border: none;
   border-radius: 10px;
@@ -531,8 +535,8 @@ header p {
   transition: background 0.2s;
 }
 
-.write-submit-btn:hover { background: var(--sunflower-dark); }
-.write-submit-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.write-submit-btn:hover { background: #633c17; }
+.write-submit-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .write-feedback {
   text-align: center;
@@ -553,8 +557,8 @@ header p {
 }
 
 .write-feedback.almost {
-  background: rgba(242,193,46,0.15);
-  color: var(--sunflower);
+  background: rgba(212,163,115,0.2);
+  color: var(--accent-text);
 }
 
 /* --- End screen --- */
@@ -565,7 +569,7 @@ header p {
 
 .end-screen h2 {
   font-size: 1.8rem;
-  color: var(--sunflower);
+  color: var(--accent-text);
   margin-bottom: 1rem;
 }
 
@@ -591,7 +595,7 @@ header p {
 
 .dash-header h2 {
   font-size: 1.3rem;
-  color: var(--sunflower);
+  color: var(--accent-text);
 }
 
 .dash-back {
@@ -622,7 +626,7 @@ header p {
 .stat-value {
   font-size: 1.6rem;
   font-weight: 700;
-  color: var(--sunflower);
+  color: var(--accent-text);
 }
 
 .stat-label {
@@ -755,7 +759,7 @@ header p {
   font-weight: 700;
 }
 
-.srs-count.due { color: var(--sunflower); }
+.srs-count.due { color: var(--accent-text); }
 .srs-count.learning { color: var(--red); }
 .srs-count.known { color: var(--green); }
 
@@ -801,7 +805,7 @@ header p {
 .btn-dashboard {
   padding: 0.7rem 1rem;
   background: var(--bg-card);
-  color: var(--sunflower);
+  color: var(--accent-text);
   border: none;
   border-radius: 10px;
   font-family: inherit;
@@ -884,7 +888,7 @@ header p {
   background: var(--bg-card);
   border: none;
   border-radius: 20px;
-  color: var(--sunflower);
+  color: var(--accent-text);
   font-family: inherit;
   font-size: 0.9rem;
   cursor: pointer;
@@ -942,7 +946,7 @@ header p {
   height: 36px;
   border-radius: 50%;
   border: none;
-  background: var(--sunflower);
+  background: var(--sunflower-dark);
   color: var(--bg);
   font-size: 1.1rem;
   font-weight: 700;
@@ -954,7 +958,7 @@ header p {
 }
 
 .notes-save-btn:hover {
-  background: var(--sunflower-dark);
+  background: #633c17;
   transform: scale(1.1);
 }
 
@@ -1065,7 +1069,7 @@ header p {
 
 .mic-btn {
   padding: 1.1rem;
-  background: var(--sunflower);
+  background: var(--sunflower-dark);
   color: var(--bg);
   border: none;
   border-radius: 14px;
@@ -1075,7 +1079,7 @@ header p {
   cursor: pointer;
   transition: background 0.2s;
 }
-.mic-btn:hover { background: var(--sunflower-dark); }
+.mic-btn:hover { background: #633c17; }
 .mic-btn.listening {
   background: var(--red);
   animation: micPulse 1.2s ease-out infinite;
@@ -1109,7 +1113,7 @@ header p {
 
 .session-empty { color: var(--text-muted); font-size: 0.85rem; text-align: center; }
 .session-score.good { color: var(--green); }
-.session-score.mid { color: var(--sunflower); }
+.session-score.mid { color: var(--accent-text); }
 .session-score.bad { color: var(--red); }
 
 /* --- Coach IA --- */
@@ -1129,7 +1133,7 @@ header p {
   padding: 0.8rem;
   border: 1px solid var(--sunflower);
   background: none;
-  color: var(--sunflower-dark);
+  color: var(--accent-text);
   border-radius: 10px;
   font-family: inherit;
   font-size: 0.95rem;
@@ -1164,10 +1168,188 @@ header p {
   color: var(--bg);
 }
 .coach-score.good { background: var(--green); }
-.coach-score.mid { background: var(--sunflower); }
+.coach-score.mid { background: var(--accent-text); }
 .coach-score.bad { background: var(--red); }
 .coach-verdict { font-weight: 700; }
 .coach-heard { color: var(--text-muted); font-size: 0.9rem; }
 .coach-summary { line-height: 1.5; }
-.coach-tip { color: var(--sunflower-dark); margin-top: 0.15rem; }
+.coach-tip { color: var(--accent-text); margin-top: 0.15rem; }
 .coach-disclaimer { font-size: 0.75rem; color: var(--text-muted); text-align: center; font-style: italic; }
+
+/* --- Lot 1 : match, feedback quiz, accessibilité --- */
+.match-col-head {
+  text-align: center;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-muted);
+  padding-bottom: 0.2rem;
+}
+
+.quiz-explain {
+  text-align: center;
+  font-size: 0.95rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid #d5cfc3;
+  color: var(--text);
+}
+
+.quiz-explain.correct {
+  background: rgba(107,191,89,0.15);
+  border-color: transparent;
+  color: var(--green);
+  font-weight: 700;
+}
+
+.quiz-explain.wrong {
+  background: rgba(224,90,79,0.12);
+  border-color: transparent;
+  color: var(--text);
+}
+
+.end-screen .btn-dashboard { margin-top: 0.6rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* --- Lot 2 : lexique --- */
+.lexicon {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+.lex-search { width: 100%; }
+
+.lex-count {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.lex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.lex-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  background: var(--bg-card);
+  border: 1px solid #d5cfc3;
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+}
+
+.lex-info { flex: 1; min-width: 0; }
+
+.lex-fr {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.lex-en {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.lex-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-style: italic;
+  margin-top: 0.15rem;
+}
+
+.lex-speak {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #d5cfc3;
+  border-radius: 50%;
+  background: var(--bg-card);
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.lex-speak:hover { background: var(--bg-hover); }
+
+/* --- Lot 2 : dashboard, barres et prononciation --- */
+.dash-empty {
+  background: var(--bg-card);
+  border: 1px solid #d5cfc3;
+  border-radius: 12px;
+  padding: 1.2rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.dash-empty .btn-start { margin-top: 0.8rem; }
+
+.mastery-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  background: var(--bg-card);
+  border: 1px solid #d5cfc3;
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.mbar-row {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr 2.6rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.mbar-label {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mbar-track {
+  height: 8px;
+  background: var(--bg-hover);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.mbar-fill {
+  height: 100%;
+  background: var(--accent-text);
+  border-radius: 4px;
+  transition: width 0.3s;
+}
+
+.mbar-pct {
+  text-align: right;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pron-count {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+
+@media (max-width: 480px) {
+  .mbar-row { grid-template-columns: 6rem 1fr 2.4rem; font-size: 0.8rem; }
+}

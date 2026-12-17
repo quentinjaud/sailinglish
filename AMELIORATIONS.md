@@ -33,12 +33,17 @@
 - [ ] **Difficulté adaptative** : ajuster le nombre de distracteurs selon le niveau
 - [ ] **Timer** : mode chronométré pour augmenter le challenge
 
+## 5b. Lexique et lecture des stats
+- [x] **Lexique consultable** : recherche FR/EN, filtre par catégorie, écoute de chaque terme
+- [x] **Maîtrise par catégorie en barres** : remplace le radar illisible sur mobile
+- [x] **Prononciation dans le tableau de bord** : mots les plus faibles d'après le coach IA
+
 ## 6. UX / UI
 - [x] **Animations de feedback** : confettis sur bonne réponse, shake sur erreur
 - [ ] **Mode sombre / clair** : toggle de thème
 - [x] **PWA** : installation sur mobile, fonctionnement offline, progression locale + export/import
 - [x] **Synchro entre appareils** : serveur perso (VPS), jeton, fusion, sauvegarde quotidienne 30 j
-- [ ] **Déploiement sur le VPS** : à faire par Michelle (voir DEPLOIEMENT.md)
+- [x] **Déploiement sur le VPS** : conteneur Docker + Traefik (voir DEPLOIEMENT.md)
 - [x] **Raccourcis clavier** : 1-4 pour les réponses quiz, espace pour retourner la carte
 
 ## 7. Contenu
