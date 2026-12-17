@@ -83,7 +83,9 @@ function startGame() {
   const inCat = d => selectedCat === 'all' || d.cat === selectedCat;
   const items = selectedMode === 'phrases'
     ? shuffle(PHRASES.filter(inCat))
-    : sortByWeakness(DATA.filter(inCat)).slice(0, MAX_QUIZ_SIZE);
+    : selectedCat === 'all'
+      ? pickAcrossCategories(DATA, MAX_QUIZ_SIZE)
+      : sortByWeakness(DATA.filter(inCat)).slice(0, MAX_QUIZ_SIZE);
   launchGame(items, selectedMode, selectedCat);
 }
 

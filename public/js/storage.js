@@ -413,6 +413,30 @@ function sortByWeakness(items) {
   });
 }
 
+// Sélection d'une session « Tout » : répartit les termes entre les catégories
+// (round-robin, ordre des catégories mélangé) plutôt que de prendre le début
+// de DATA, qui est groupé par catégorie. Dans chaque catégorie, les termes
+// les plus faibles / à revoir restent pris en premier.
+function pickAcrossCategories(items, size) {
+  const groups = new Map();
+  sortByWeakness(items).forEach(item => {
+    if (!groups.has(item.cat)) groups.set(item.cat, []);
+    groups.get(item.cat).push(item);
+  });
+  const queues = shuffle([...groups.values()]);
+  const picked = [];
+  while (picked.length < size) {
+    const before = picked.length;
+    for (const q of queues) {
+      if (!q.length) continue;
+      picked.push(q.shift());
+      if (picked.length >= size) break;
+    }
+    if (picked.length === before) break; // toutes les catégories épuisées
+  }
+  return picked;
+}
+
 // Révision du jour : termes déjà vus dont l'échéance est passée,
 // complétés par quelques termes jamais vus pour avancer chaque jour.
 const DAILY_NEW_TERMS = 10;
